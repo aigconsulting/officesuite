@@ -21,7 +21,7 @@ import {
 import { markDocumentDirty, markDocumentSaved, resetUnsavedChanges } from './unsaved-guard';
 import { getSdkEditorApi, ASC_RESTRICTION_VIEW } from './onlyoffice/sdk-api';
 import { getReadonlyMode, setReadonlyState } from './onlyoffice/readonly';
-import { resolveUiTheme } from './onlyoffice/ui-theme';
+import { isEmbeddedEditor, resolveUiTheme } from './onlyoffice/ui-theme';
 import {
   describeMemoryVerdict,
   isWasmAllocationFailure,
@@ -221,6 +221,7 @@ function createPersonalEditorInstance(config: {
         // this offline build just happens not to enforce it. See NOTICE.
         hideRightMenu: true,
         uiTheme: resolveUiTheme(),
+        ...(isEmbeddedEditor() ? { compactHeader: true, toolbarHideFileName: true } : {}),
         ...(isCompactViewport() ? compactViewportCustomization() : {}),
         features: {
           // Spellcheck is fully disabled (mode:false turns it off, not just

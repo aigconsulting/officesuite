@@ -62,7 +62,7 @@ describe('ONLYOFFICE product logo (AGPL-3.0 Section 7(b))', () => {
   it("is joined in the About pane by this build's own source offer (AGPL-3.0 Section 13)", () => {
     const guard = read('lib/onlyoffice/guards/about-source.ts');
     expect(guard).toContain('about-menu-panel');
-    expect(guard).toContain('https://github.com/ranuts/document');
+    expect(guard).toContain('https://github.com/aigconsulting/officesuite');
     expect(guard).toMatch(/not an official ONLYOFFICE product/);
     // Mounted, or it is a file nothing runs.
     expect(read('lib/onlyoffice/iframe-guards.ts')).toContain('installAboutSourceNotice(doc)');

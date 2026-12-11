@@ -476,6 +476,24 @@ describe('onlyoffice-editor', () => {
       expect(config.editorConfig.customization.features.spellcheck).toEqual({ mode: false, change: false });
     });
 
+    it.each(['docx', 'xlsx', 'pptx'] as const)(
+      'uses light compact chrome in an embedded %s editor',
+      async (fileType) => {
+        const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({} as Window);
+        window.localStorage.setItem('ui-theme-id', 'theme-dark');
+        try {
+          const config = await createAndGetConfig({ fileName: `a.${fileType}`, fileType });
+          expect(config.editorConfig.customization.uiTheme).toBe('theme-white');
+          expect(config.editorConfig.customization.compactHeader).toBe(true);
+          expect(config.editorConfig.customization.toolbarHideFileName).toBe(true);
+          expect(config.editorConfig.customization.about).not.toBe(false);
+        } finally {
+          parent.mockRestore();
+          window.localStorage.removeItem('ui-theme-id');
+        }
+      },
+    );
+
     it('defaults the interface theme to classic Office light', async () => {
       window.localStorage.removeItem('ui-theme-id');
       const config = await createAndGetConfig({ fileName: 'a.docx', fileType: 'docx' });
