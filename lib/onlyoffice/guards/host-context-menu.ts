@@ -59,8 +59,8 @@ export function installHostContextMenu(win:Window):boolean {
    if(kind!=='DOCX'&&kind!=='PPTX'&&kind!=='XLSX')return result;
    if(kind==='DOCX'&&!frame.DE||kind==='PPTX'&&!frame.PE||kind==='XLSX'&&!frame.SSE)return result;
    const view=kind==='XLSX'?{}:this.getView(),menu=kind==='XLSX'?this.currentMenu:(view as ReturnType<Controller['getView']>).currentMenu;
-   if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu))return result;
-   if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function')return result;
+   if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu)){console.info('[OfficeSuite Excel AI] excluded native menu');return result;}
+   if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function'){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] menu contract unavailable');return result;}
    const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format));
    let captured:string;
    try{captured=capture()}catch(error){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] capture unavailable', error instanceof Error&&['Unsupported selection','Unsupported cell','Select one cell','Invalid sheet','Unsupported cell content'].includes(error.message)?error.message:'SDK unavailable');return result;}
@@ -80,5 +80,7 @@ export function installHostContextMenu(win:Window):boolean {
   }catch{if(frame.SSE)console.info('[OfficeSuite Excel AI] native menu integration unavailable');}
   return result;
  };
- patched.add(ctrl);return true;
+ patched.add(ctrl);
+ if(frame.SSE)console.info('[OfficeSuite Excel AI] interceptor installed');
+ return true;
 }
