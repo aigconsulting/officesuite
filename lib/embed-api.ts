@@ -1,3 +1,4 @@
+import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
 import { hostSaveOrigin } from './host-save';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
 import { handleDocumentOperation, loadEditorApi } from './converter';
@@ -11,7 +12,9 @@ type EmbedMessageType =
   | 'document:open-buffer'
   | 'document:set-readonly'
   | 'document:save'
-  | 'document:get-state';
+  | 'document:get-state'
+  | 'document:selection-read'
+  | 'document:selection-replace';
 
 type EmbedMessage = {
   id?: string;
@@ -207,6 +210,23 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         break;
       }
 
+      case 'document:selection-read':
+      case 'document:selection-replace': {
+        if (!hostSaveOrigin() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
+          throw new Error('Host selection access not enabled');
+        }
+        const format = (getDocmentObj()?.fileName || '').split('.').pop() || '';
+        const api = requireHostSelectionApi(format);
+        if (message.type === 'document:selection-read') {
+          postToParent('document:selection', { text: readSelection(api) }, message.id);
+        } else {
+          replaceSelection(api, payload.expected, payload.replacement);
+          // The vendor method has no completion receipt: do not claim persisted or verified changes.
+          postToParent('document:selection-dispatched', {}, message.id);
+        }
+        break;
+      }
+
       case 'document:get-state':
         postToParent(
           'document:state',
@@ -248,6 +268,6 @@ export function initEmbedApi(): void {
 
   window.addEventListener('load', () => {
     if (hostSaveOrigin()) parentOrigin = hostSaveOrigin()!;
-    postToParent('document:ready', { hostSave: Boolean(hostSaveOrigin()) });
+    postToParent('document:ready', { hostSave: Boolean(hostSaveOrigin()), selectionEdit: Boolean(hostSaveOrigin()) });
   });
 }
