@@ -1,9 +1,12 @@
 import { describe,it,expect,vi } from 'vitest';
 import {readCell,replaceCell,validCellValue,validCellAddress,normalizeSingleCellReference} from '../../lib/host-cell';
-function mock(){return {asc_getActiveWorksheetIndex:()=>0,asc_getWorksheetName:()=> 'Budget',asc_getCellInfo:()=>({asc_getName:()=> 'B2',asc_getText:()=> '100',asc_getFormula:()=> ''}),pluginMethod_PasteText:vi.fn()}}
+function mock(){
+ const api={canEdit:()=>true,asc_getCellEditMode:()=>false,asc_getActiveWorksheetIndex:()=>0,asc_getActiveWorksheetId:()=> 'sheet1',asc_getWorksheetName:()=> 'Budget',asc_getActiveRangeStr:()=> '$B$2',asc_getCellInfo:()=>({text:'=A1+23',asc_getSelectionType:()=>1,asc_getUserProtected:()=>false,asc_getLocked:()=>false,asc_getLockedTable:()=>false,asc_getLockedPivotTable:()=>false}),wbModel:{getActiveWs:()=>({selectionRange:{ranges:[{}] as unknown[]}})},asc_PasteData:vi.fn()};
+ return {api,reference:1,cells:1,clipboard:1};
+}
 describe('host cell adapter',()=>{
- it('requires exact live cell, worksheet and old formula',()=>{const a=mock(),before=readCell(a);replaceCell(a,before,'=B3*0.5');expect(a.pluginMethod_PasteText).toHaveBeenCalledWith('=B3*0.5');expect(()=>replaceCell(a,{...before,sheet:'Altro'},'100')).toThrow();expect(()=>replaceCell(a,{...before,formula:'=50+50'},'100')).toThrow();expect(a.pluginMethod_PasteText).toHaveBeenCalledTimes(1)});
- it('rejects unavailable identity and range selection',()=>{expect(()=>readCell({})).toThrow();const a=mock();a.asc_getCellInfo=()=>({asc_getName:()=> 'B2:B3',asc_getText:()=> '100',asc_getFormula:()=> ''});expect(()=>readCell(a)).toThrow()});
+ it('requires exact live cell, worksheet identity and old content',()=>{const a=mock(),before=readCell(a);expect(before.formula).toBe('=A1+23');replaceCell(a,before,'=B3*0.5');expect(a.api.asc_PasteData).toHaveBeenCalledWith(1,'=B3*0.5');for(const changed of [{sheet:'Altro'},{id:'sheet2'},{formula:'=50+50'},{text:'=50+50'}])expect(()=>replaceCell(a,{...before,...changed},'100')).toThrow();expect(a.api.asc_PasteData).toHaveBeenCalledTimes(1)});
+ it('rejects range, multiple ranges and protected cell',()=>{const a=mock();a.api.asc_getActiveRangeStr=()=> 'B2:B3';expect(()=>readCell(a)).toThrow();const b=mock();b.api.wbModel.getActiveWs=()=>({selectionRange:{ranges:[{},{}]}});expect(()=>readCell(b)).toThrow();const c=mock();const info=c.api.asc_getCellInfo();c.api.asc_getCellInfo=()=>({...info,asc_getUserProtected:()=>true});expect(()=>readCell(c)).toThrow()});
  it('bounds local arithmetic and refuses external or executable formulas',()=>{for(const x of ['=SUM(A1:A5)','=B2*0.5','=-(A1+2)/3','-150','Ricavi'])expect(validCellValue(x)).toBe(true);for(const x of ['=WEBSERVICE("https://example.com")','=Sheet2!A1','=A1+','=A1 A2',' =1','@SUM(A1)','A\tB','=XFE1','=A1048577'])expect(validCellValue(x)).toBe(false);expect(validCellAddress('XFD1048576')).toBe(true)});
 });
 
