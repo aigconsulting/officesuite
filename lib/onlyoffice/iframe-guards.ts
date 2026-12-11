@@ -1,3 +1,4 @@
+import { installHostContextMenu } from './guards/host-context-menu';
 import { installOpenFailureGuard } from './open-failure';
 import { injectLocalChromeCss } from './guards/chrome';
 import { shadowSharedWorker } from './guards/shared-worker';
@@ -56,6 +57,7 @@ export function prepareEditorIframe(): boolean {
       installSingleUnloadPrompt(win);
       installHintFallbackGuard(win);
       installAboutSourceNotice(doc);
+      installHostContextMenu(win);
       const wasmBinaryHandled = releaseWasmBinary(win);
 
       if (
