@@ -9,7 +9,7 @@ type Controller = { showPopupMenu:(...args:unknown[])=>unknown; currentMenu?:Men
 type Frame = { DE?: {getController:(name:string)=>Controller}; PE?: {getController:(name:string)=>Controller}; SSE?: {getController:(name:string)=>Controller}; Asc?: {referenceType?:{A?:number};c_oAscSelectionType?:{RangeCells?:number}}; Common?: {UI?: {MenuItem?: new (options:{caption:string})=>Item}} };
 type ExcelReadApi = {
  asc_getCellEditMode:()=>boolean;
- asc_getCellInfo:()=>{asc_getSelectionType:()=>number;asc_getUserProtected:()=>boolean}|null;
+ asc_getCellInfo:()=>{asc_getSelectionType:()=>number;asc_getUserProtected:()=>unknown; text?:unknown}|null;
  asc_getActiveRangeStr:(reference:number,active:boolean,forceA1:boolean)=>unknown;
  asc_getActiveWorksheetIndex:()=>number;
  asc_getActiveWorksheetId:()=>unknown;
@@ -21,13 +21,13 @@ function captureExcel(frame:Frame):string {
  const reference=frame.Asc?.referenceType?.A, cells=frame.Asc?.c_oAscSelectionType?.RangeCells;
  if(typeof reference!=='number'||typeof cells!=='number'||api.asc_getCellEditMode()!==false)throw Error('Unsupported selection');
  const info=api.asc_getCellInfo();
- if(!info||info.asc_getSelectionType()!==cells||info.asc_getUserProtected()!==false)throw Error('Unsupported cell');
+ if(!info||info.asc_getSelectionType()!==cells||Boolean(info.asc_getUserProtected()))throw Error('Unsupported cell');
  const address=api.asc_getActiveRangeStr(reference,false,true);
  if(!validCellAddress(address)||api.asc_getActiveRangeStr(reference,true,true)!==address)throw Error('Select one cell');
  const index=api.asc_getActiveWorksheetIndex(),id=api.asc_getActiveWorksheetId();
  if(!Number.isInteger(index)||index<0||!(typeof id==='string'&&id||typeof id==='number'&&Number.isFinite(id)))throw Error('Invalid sheet');
  const sheet=api.asc_getWorksheetName(index);
- const value=api.pluginMethod_GetSelectedContent({type:'text'});
+ const value=typeof info.text==='string'?info.text:api.pluginMethod_GetSelectedContent({type:'text'});
  if(typeof sheet!=='string'||!sheet||typeof value!=='string'||!value.trim()||value.length>2000)throw Error('Unsupported cell content');
  return JSON.stringify({sheet,index,id,address,value});
 }
@@ -43,7 +43,7 @@ export function installHostContextMenu(win:Window):boolean {
  let ctrl:Controller|undefined;
  try{ctrl=(frame.DE||frame.PE||frame.SSE)?.getController('DocumentHolder')}catch{return false}
  const Item=frame.Common?.UI?.MenuItem;
- if(!ctrl||typeof ctrl.showPopupMenu!=='function'||typeof ctrl.getView!=='function'||!Item)return false;
+ if(!ctrl||typeof ctrl.showPopupMenu!=='function'||(!frame.SSE&&typeof ctrl.getView!=='function')||!Item)return false;
  if(patched.has(ctrl))return true;
  const original=ctrl.showPopupMenu;
  let previous:{menu:Menu;item:Item}|undefined;
@@ -58,11 +58,12 @@ export function installHostContextMenu(win:Window):boolean {
    const kind=format.toUpperCase();
    if(kind!=='DOCX'&&kind!=='PPTX'&&kind!=='XLSX')return result;
    if(kind==='DOCX'&&!frame.DE||kind==='PPTX'&&!frame.PE||kind==='XLSX'&&!frame.SSE)return result;
-   const view=this.getView(),menu=kind==='XLSX'?this.currentMenu:view.currentMenu;
+   const view=kind==='XLSX'?{}:this.getView(),menu=kind==='XLSX'?this.currentMenu:(view as ReturnType<Controller['getView']>).currentMenu;
    if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu))return result;
-   if(!menu||[view.hdrMenu,view.slideMenu,view.viewModeMenuSlide,view.animEffectMenu,view.slideMasterMenu].includes(menu)||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function')return result;
+   if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function')return result;
    const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format));
-   const captured=capture();
+   let captured:string;
+   try{captured=capture()}catch(error){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] capture unavailable', error instanceof Error&&['Unsupported selection','Unsupported cell','Select one cell','Invalid sheet','Unsupported cell content'].includes(error.message)?error.message:'SDK unavailable');return result;}
    const item=new Item({caption:'Allega all’assistente AI'});
    item.on('click',()=>{
     try{
@@ -76,7 +77,7 @@ export function installHostContextMenu(win:Window):boolean {
     }catch{/* stale selection or unavailable editor */}
    });
    menu.addItem(item);previous={menu,item};menu.alignPosition();
-  }catch{/* absent selection or unsupported native API: leave menu unchanged */}
+  }catch{if(frame.SSE)console.info('[OfficeSuite Excel AI] native menu integration unavailable');}
   return result;
  };
  patched.add(ctrl);return true;
