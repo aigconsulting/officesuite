@@ -16,6 +16,35 @@ type ExcelReadApi = {
  asc_getWorksheetName:(index:number)=>unknown;
  pluginMethod_GetSelectedContent:(options:{type:string})=>unknown;
 };
+// Diagnostic only. Do not infer the original formula from displayed text.
+function probeExcelFormula(api:ExcelReadApi):void {
+ try {
+  const internal=api as unknown as {
+   wbModel?:{getActiveWs?:()=>{selectionRange?:{ranges?:unknown[];activeCell?:{row:number;col:number}};_getCellNoEmpty?:(row:number,col:number,callback:(cell:unknown)=>void)=>void}};
+   asc_getActiveCell?:()=>unknown;
+  };
+  const ws=internal.wbModel?.getActiveWs?.();
+  const selection=ws?.selectionRange;
+  const active=selection?.activeCell;
+  if(!ws||!active||!Array.isArray(selection?.ranges)||selection.ranges.length!==1||!Number.isInteger(active.row)||!Number.isInteger(active.col)||typeof ws._getCellNoEmpty!=='function'){
+   console.info('[OfficeSuite Excel formula] model unavailable or multiple ranges');return;
+  }
+  let reported=false;
+  ws._getCellNoEmpty(active.row,active.col,cell=>{
+   reported=true;
+   const model=cell as {isFormula?:()=>unknown;getFormula?:()=>unknown;getFormulaParsed?:()=>unknown}|null;
+   const isFormula=typeof model?.isFormula==='function'?model.isFormula():null;
+   const raw=typeof model?.getFormula==='function'?model.getFormula():null;
+   console.info('[OfficeSuite Excel formula]',{
+    formulaFlag:typeof isFormula==='boolean'?isFormula:null,
+    formulaReader:typeof model?.getFormula==='function',
+    formulaRead:typeof raw==='string'&&raw.length>0,
+    parsedReader:typeof model?.getFormulaParsed==='function'
+   });
+  });
+  if(!reported)console.info('[OfficeSuite Excel formula] model callback unavailable');
+ }catch{console.info('[OfficeSuite Excel formula] probe unavailable')}
+}
 function captureExcel(frame:Frame):string {
  const api=requireHostCellApi('XLSX') as unknown as ExcelReadApi;
  const reference=frame.Asc?.referenceType?.A, cells=frame.Asc?.c_oAscSelectionType?.RangeCells;
@@ -71,6 +100,7 @@ export function installHostContextMenu(win:Window):boolean {
      if(hostSaveOrigin()!==origin||(kind==='XLSX'?this.currentMenu:this.getView().currentMenu)!==menu||!menu.items.includes(item))return;
      if((getDocmentObj()?.fileName||'').split('.').pop()?.toUpperCase()!==kind)return;
      if(capture()!==captured)return;
+     if(kind==='XLSX'){try{probeExcelFormula(requireHostCellApi('XLSX') as unknown as ExcelReadApi)}catch{/* diagnostics must not block attachment */}}
      const cell=kind==='XLSX'?JSON.parse(captured):null;
      const text=cell?`Foglio: ${cell.sheet}\nCella: ${cell.address}\nContenuto selezionato: ${cell.value}`:captured;
      // Local host attachment only; no provider request or document mutation.
