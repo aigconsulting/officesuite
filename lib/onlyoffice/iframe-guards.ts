@@ -1,3 +1,5 @@
+import { hostSaveOrigin } from '../host-save';
+import { getDocmentObj } from '@ranuts/shared/store';
 import { installHostContextMenu } from './guards/host-context-menu';
 import { installOpenFailureGuard } from './open-failure';
 import { injectLocalChromeCss } from './guards/chrome';
@@ -35,6 +37,7 @@ import { installAboutSourceNotice } from './guards/about-source';
  */
 export function prepareEditorIframe(): boolean {
   let fullyApplied = false;
+  const excelContextRequired = Boolean(hostSaveOrigin()) && new URLSearchParams(window.location.search).get('hostContextMenu') === '1' && /\.xlsx$/i.test(getDocmentObj()?.fileName || '');
   for (let i = 0; i < window.frames.length; i++) {
     try {
       const win = window.frames[i];
@@ -57,7 +60,7 @@ export function prepareEditorIframe(): boolean {
       installSingleUnloadPrompt(win);
       installHintFallbackGuard(win);
       installAboutSourceNotice(doc);
-      installHostContextMenu(win);
+      const contextMenuInstalled = installHostContextMenu(win);
       const wasmBinaryHandled = releaseWasmBinary(win);
 
       if (
@@ -66,7 +69,8 @@ export function prepareEditorIframe(): boolean {
         imagePipelineInstalled &&
         saveSemanticsInstalled &&
         longActionGuarded &&
-        wasmBinaryHandled
+        wasmBinaryHandled &&
+        (!excelContextRequired || contextMenuInstalled)
       ) {
         fullyApplied = true;
       }
