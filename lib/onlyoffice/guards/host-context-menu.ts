@@ -1,6 +1,6 @@
 import { hostSaveOrigin } from '../../host-save';
 import { readSelection, requireHostSelectionApi } from '../../host-selection';
-import { requireHostCellApi, validCellAddress } from '../../host-cell';
+import { requireHostCellApi, normalizeSingleCellReference } from '../../host-cell';
 import { getDocmentObj } from '@ranuts/shared/store';
 
 type Item = { on: (event:string, handler:()=>void)=>unknown };
@@ -22,8 +22,9 @@ function captureExcel(frame:Frame):string {
  if(typeof reference!=='number'||typeof cells!=='number'||api.asc_getCellEditMode()!==false)throw Error('Unsupported selection');
  const info=api.asc_getCellInfo();
  if(!info||info.asc_getSelectionType()!==cells||Boolean(info.asc_getUserProtected()))throw Error('Unsupported cell');
- const address=api.asc_getActiveRangeStr(reference,false,true);
- if(!validCellAddress(address)||api.asc_getActiveRangeStr(reference,true,true)!==address)throw Error('Select one cell');
+ const address=normalizeSingleCellReference(api.asc_getActiveRangeStr(reference,false,true));
+ const active=normalizeSingleCellReference(api.asc_getActiveRangeStr(reference,true,true));
+ if(!address||active!==address)throw Error('Select one cell');
  const index=api.asc_getActiveWorksheetIndex(),id=api.asc_getActiveWorksheetId();
  if(!Number.isInteger(index)||index<0||!(typeof id==='string'&&id||typeof id==='number'&&Number.isFinite(id)))throw Error('Invalid sheet');
  const sheet=api.asc_getWorksheetName(index);
