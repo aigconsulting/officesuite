@@ -101,7 +101,7 @@ test.describe('ONLYOFFICE branding (AGPL-3.0 Section 7(b))', () => {
 
     expect(notice.height).toBeGreaterThan(0);
     expect(notice.text).toContain('not an official ONLYOFFICE product');
-    expect(notice.href).toBe('https://github.com/ranuts/document');
+    expect(notice.href).toBe('https://github.com/aigconsulting/officesuite');
   });
 });
 

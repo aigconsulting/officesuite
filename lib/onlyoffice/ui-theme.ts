@@ -13,7 +13,14 @@ import { installEditorThemeFollow, resolveEditorUiTheme } from '../editor-theme'
 export const DEFAULT_UI_THEME = 'theme-classic-light';
 export const UI_THEME_STORAGE_KEY = 'ui-theme-id';
 
+export function isEmbeddedEditor(): boolean {
+  return typeof window !== 'undefined' && window.parent !== window;
+}
+
 export function resolveUiTheme(): string {
+  // Embedded AIGConsulting workspace always starts with neutral light chrome.
+  // Leave the standalone editor's existing theme preference untouched.
+  if (isEmbeddedEditor()) return 'theme-white';
   // Follows the site's ranui theme (dark site -> theme-dark) unless the user
   // picked a theme inside the editor; see lib/editor-theme.ts.
   return resolveEditorUiTheme(DEFAULT_UI_THEME);
@@ -22,5 +29,5 @@ export function resolveUiTheme(): string {
 // Keep a mounted editor in step with the site theme (top-bar switch, OS
 // switch in system mode) for the page's lifetime; idempotent per module.
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
-  installEditorThemeFollow(DEFAULT_UI_THEME);
+  if (!isEmbeddedEditor()) installEditorThemeFollow(DEFAULT_UI_THEME);
 }
