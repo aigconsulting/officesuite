@@ -1,11 +1,36 @@
 import { hostSaveOrigin } from '../../host-save';
 import { readSelection, requireHostSelectionApi } from '../../host-selection';
+import { requireHostCellApi, validCellAddress } from '../../host-cell';
 import { getDocmentObj } from '@ranuts/shared/store';
 
 type Item = { on: (event:string, handler:()=>void)=>unknown };
 type Menu = { addItem:(item:Item)=>void; removeItem:(item:Item)=>void; alignPosition:()=>void; hide:()=>void; items:Item[] };
-type Controller = { showPopupMenu:(...args:unknown[])=>unknown; getView:()=>{currentMenu?:Menu;hdrMenu?:Menu;slideMenu?:Menu;viewModeMenuSlide?:Menu;animEffectMenu?:Menu;slideMasterMenu?:Menu} };
-type Frame = { DE?: {getController:(name:string)=>Controller}; PE?: {getController:(name:string)=>Controller}; Common?: {UI?: {MenuItem?: new (options:{caption:string})=>Item}} };
+type Controller = { showPopupMenu:(...args:unknown[])=>unknown; currentMenu?:Menu; documentHolder?:{copyPasteMenu?:Menu;fillMenu?:Menu}; getView:()=>{currentMenu?:Menu;hdrMenu?:Menu;slideMenu?:Menu;viewModeMenuSlide?:Menu;animEffectMenu?:Menu;slideMasterMenu?:Menu} };
+type Frame = { DE?: {getController:(name:string)=>Controller}; PE?: {getController:(name:string)=>Controller}; SSE?: {getController:(name:string)=>Controller}; Asc?: {referenceType?:{A?:number};c_oAscSelectionType?:{RangeCells?:number}}; Common?: {UI?: {MenuItem?: new (options:{caption:string})=>Item}} };
+type ExcelReadApi = {
+ asc_getCellEditMode:()=>boolean;
+ asc_getCellInfo:()=>{asc_getSelectionType:()=>number;asc_getUserProtected:()=>boolean}|null;
+ asc_getActiveRangeStr:(reference:number,active:boolean,forceA1:boolean)=>unknown;
+ asc_getActiveWorksheetIndex:()=>number;
+ asc_getActiveWorksheetId:()=>unknown;
+ asc_getWorksheetName:(index:number)=>unknown;
+ pluginMethod_GetSelectedContent:(options:{type:string})=>unknown;
+};
+function captureExcel(frame:Frame):string {
+ const api=requireHostCellApi('XLSX') as unknown as ExcelReadApi;
+ const reference=frame.Asc?.referenceType?.A, cells=frame.Asc?.c_oAscSelectionType?.RangeCells;
+ if(typeof reference!=='number'||typeof cells!=='number'||api.asc_getCellEditMode()!==false)throw Error('Unsupported selection');
+ const info=api.asc_getCellInfo();
+ if(!info||info.asc_getSelectionType()!==cells||info.asc_getUserProtected()!==false)throw Error('Unsupported cell');
+ const address=api.asc_getActiveRangeStr(reference,false,true);
+ if(!validCellAddress(address)||api.asc_getActiveRangeStr(reference,true,true)!==address)throw Error('Select one cell');
+ const index=api.asc_getActiveWorksheetIndex(),id=api.asc_getActiveWorksheetId();
+ if(!Number.isInteger(index)||index<0||!(typeof id==='string'&&id||typeof id==='number'&&Number.isFinite(id)))throw Error('Invalid sheet');
+ const sheet=api.asc_getWorksheetName(index);
+ const value=api.pluginMethod_GetSelectedContent({type:'text'});
+ if(typeof sheet!=='string'||!sheet||typeof value!=='string'||!value.trim()||value.length>2000)throw Error('Unsupported cell content');
+ return JSON.stringify({sheet,index,id,address,value});
+}
 const patched=new WeakSet<Controller>();
 // Native Word menu seam observed in public/web-apps/apps/documenteditor/main/app.js
 // at 3cee3589: DE.getController("DocumentHolder"), showPopupMenu, Common.UI.MenuItem,
@@ -16,7 +41,7 @@ export function installHostContextMenu(win:Window):boolean {
  if(!hostSaveOrigin()||new URLSearchParams(window.location.search).get('hostContextMenu')!=='1')return false;
  const frame=win as unknown as Frame;
  let ctrl:Controller|undefined;
- try{ctrl=(frame.DE||frame.PE)?.getController('DocumentHolder')}catch{return false}
+ try{ctrl=(frame.DE||frame.PE||frame.SSE)?.getController('DocumentHolder')}catch{return false}
  const Item=frame.Common?.UI?.MenuItem;
  if(!ctrl||typeof ctrl.showPopupMenu!=='function'||typeof ctrl.getView!=='function'||!Item)return false;
  if(patched.has(ctrl))return true;
@@ -31,19 +56,23 @@ export function installHostContextMenu(win:Window):boolean {
    if(!origin)return result;
    const format=(getDocmentObj()?.fileName||'').split('.').pop()||'';
    const kind=format.toUpperCase();
-   if(kind!=='DOCX'&&kind!=='PPTX')return result;
-   if(kind==='DOCX'&&!frame.DE||kind==='PPTX'&&!frame.PE)return result;
-   const view=this.getView(),menu=view.currentMenu;
+   if(kind!=='DOCX'&&kind!=='PPTX'&&kind!=='XLSX')return result;
+   if(kind==='DOCX'&&!frame.DE||kind==='PPTX'&&!frame.PE||kind==='XLSX'&&!frame.SSE)return result;
+   const view=this.getView(),menu=kind==='XLSX'?this.currentMenu:view.currentMenu;
+   if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu))return result;
    if(!menu||[view.hdrMenu,view.slideMenu,view.viewModeMenuSlide,view.animEffectMenu,view.slideMasterMenu].includes(menu)||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function')return result;
-   const captured=readSelection(requireHostSelectionApi(format));
+   const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format));
+   const captured=capture();
    const item=new Item({caption:'Allega all’assistente AI'});
    item.on('click',()=>{
     try{
-     if(hostSaveOrigin()!==origin||this.getView().currentMenu!==menu||!menu.items.includes(item))return;
+     if(hostSaveOrigin()!==origin||(kind==='XLSX'?this.currentMenu:this.getView().currentMenu)!==menu||!menu.items.includes(item))return;
      if((getDocmentObj()?.fileName||'').split('.').pop()?.toUpperCase()!==kind)return;
-     if(readSelection(requireHostSelectionApi(kind))!==captured)return;
+     if(capture()!==captured)return;
+     const cell=kind==='XLSX'?JSON.parse(captured):null;
+     const text=cell?`Foglio: ${cell.sheet}\nCella: ${cell.address}\nContenuto selezionato: ${cell.value}`:captured;
      // Local host attachment only; no provider request or document mutation.
-     window.parent.postMessage({type:'document:selection-attach',payload:{text:captured}},origin);
+     window.parent.postMessage({type:'document:selection-attach',payload:{text}},origin);
     }catch{/* stale selection or unavailable editor */}
    });
    menu.addItem(item);previous={menu,item};menu.alignPosition();
