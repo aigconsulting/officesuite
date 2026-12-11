@@ -1,4 +1,4 @@
-import { readCell, replaceCell, requireHostCellApi } from './host-cell';
+import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
 import { hostSaveOrigin } from './host-save';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
@@ -236,7 +236,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
           throw new Error('Host cell access not enabled');
         }
         const format = (getDocmentObj()?.fileName || '').split('.').pop() || '';
-        const api = requireHostCellApi(format);
+        const api = requireLiveCellApi(format);
         if (message.type === 'document:cell-read') {
           postToParent('document:cell', { cell: readCell(api) }, message.id);
         } else {
