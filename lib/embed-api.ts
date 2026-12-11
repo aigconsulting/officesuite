@@ -1,3 +1,4 @@
+import { hostSaveOrigin } from './host-save';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
 import { handleDocumentOperation, loadEditorApi } from './converter';
 import { openDocumentFromUrl } from './document';
@@ -46,6 +47,7 @@ function normalizeTargetOrigin(origin: string): string {
 }
 
 function shouldAcceptMessage(event: MessageEvent): boolean {
+  if (hostSaveOrigin() && event.source !== window.parent) return false;
   const allowedOrigin = getQueryValue('embedOrigin');
   if (!allowedOrigin) {
     return true;
@@ -245,6 +247,7 @@ export function initEmbedApi(): void {
   });
 
   window.addEventListener('load', () => {
-    postToParent('document:ready');
+    if (hostSaveOrigin()) parentOrigin = hostSaveOrigin()!;
+    postToParent('document:ready', { hostSave: Boolean(hostSaveOrigin()) });
   });
 }

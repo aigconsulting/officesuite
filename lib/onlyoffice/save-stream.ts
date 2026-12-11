@@ -1,3 +1,4 @@
+import { hostSaveOrigin } from '../host-save';
 import { getDocmentObj } from '@ranuts/shared/store';
 import { t } from '@ranuts/shared/i18n';
 import { X2TConverter, saveFileToDisk } from '@ranuts/converter';
@@ -122,8 +123,15 @@ function routeSavedFile(file: File): void {
     return;
   }
 
-  if (isEmbedMode()) {
+  if (isEmbedMode() && !hostSaveOrigin()) {
     console.warn('Local save is disabled in iframe embed mode. Use document:save from the parent page.');
+    return;
+  }
+
+  // In host-managed mode explicit native export downloads a copy, never
+  // acknowledges persistence in the host project.
+  if (isEmbedMode()) {
+    void saveFileToDisk(file, file.name).catch(notifyOperationFailed);
     return;
   }
 
@@ -152,6 +160,7 @@ function routeSavedFile(file: File): void {
 }
 
 function handleFileStreamMessage(event: MessageEvent): void {
+  if (hostSaveOrigin() && !Array.from(window.frames).some((frame) => frame === event.source)) return;
   const data = event.data as FileStreamMessage | undefined;
   if (!data || data.type !== 'onlyoffice-file-stream' || !(data.buffer instanceof ArrayBuffer)) {
     return;

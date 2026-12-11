@@ -1,3 +1,5 @@
+import { requestHostSave } from '../../host-save';
+
 /**
  * 5. Serverless save semantics. The SDK's coauthoring autosave loop
  * (autoSaveGap, ticking every 40ms) pushes each edit to a Document Server and,
@@ -50,6 +52,7 @@ export function installServerlessSaveSemantics(win: Window): boolean {
     const DownloadOptions = saveWin.Asc.asc_CDownloadOptions;
     saveApi.asc_Save = function (isAutoSave?: boolean, isUndoRequest?: boolean) {
       if (isAutoSave) return origSave.call(this, isAutoSave, isUndoRequest);
+      if (requestHostSave()) return true;
       const format = typeof this.documentFormatSave === 'number' ? this.documentFormatSave : undefined;
       if (format === undefined || typeof this.asc_DownloadAs !== 'function') {
         return origSave.call(this, isAutoSave, isUndoRequest);
