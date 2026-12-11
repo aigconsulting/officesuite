@@ -60,3 +60,20 @@ export function requireHostCellApi(format:string):CellApi{
  const api=getEditorApi();if(!api)throw Error('Editor unavailable');
  return api as unknown as CellApi;
 }
+
+
+/** Accept only local A1 references, with optional absolute markers.
+ * A degenerate range (B6:B6) is one cell; distinct endpoints are not.
+ */
+export function normalizeSingleCellReference(value: unknown): string | null {
+ if(typeof value!=='string')return null;
+ const parts=value.split(':');
+ if(parts.length>2)return null;
+ const normalized=parts.map(part=>{
+  const match=/^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$/.exec(part);
+  if(!match)return null;
+  const address=match[1].toUpperCase()+match[2];
+  return validCellAddress(address)?address:null;
+ });
+ return normalized[0]&&normalized.every(address=>address===normalized[0])?normalized[0]:null;
+}
