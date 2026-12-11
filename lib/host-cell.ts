@@ -1,31 +1,40 @@
-import { getEditorApi } from './agent-plugin/editor-bridge';
+import { getEditorContext } from './agent-plugin/editor-bridge';
 import { isDocumentContentReady, getDocumentOpenError } from './onlyoffice/open-state';
 import { getReadonlyMode } from './onlyoffice/readonly';
 
 // Internal SDK methods vary across versions. Require explicit worksheet identity
 // and address from the live editor; never guess them or navigate on behalf of AI.
-type CellInfo = { asc_getText?: () => unknown; asc_getFormula?: () => unknown; asc_getName?: () => unknown };
+type CellInfo = { text?: unknown; asc_getSelectionType?:()=>unknown; asc_getUserProtected?:()=>unknown; asc_getLocked?:()=>unknown; asc_getLockedTable?:()=>unknown; asc_getLockedPivotTable?:()=>unknown };
 type CellApi = {
-  asc_getCellInfo?: () => CellInfo | null;
-  asc_getActiveWorksheetIndex?: () => unknown;
-  asc_getWorksheetName?: (index: number) => unknown;
-  pluginMethod_PasteText?: (text: string) => unknown;
+ asc_getCellInfo?:()=>CellInfo|null;
+ asc_getCellEditMode?:()=>unknown;
+ asc_getActiveRangeStr?:(reference:number,active:boolean,forceA1:boolean)=>unknown;
+ asc_getActiveWorksheetIndex?:()=>unknown;
+ asc_getActiveWorksheetId?:()=>unknown;
+ asc_getWorksheetName?:(index:number)=>unknown;
+ wbModel?:{getActiveWs?:()=>{selectionRange?:{ranges?:unknown[]}}};
+ canEdit?:()=>unknown;
+ asc_PasteData?:(format:number,value:string)=>unknown;
 };
+type LiveCellApi = {api:CellApi;reference:number;cells:number;clipboard:number};
 export function validCellAddress(x: unknown): x is string {
   if(typeof x!=='string'||! /^[A-Z]{1,3}[1-9][0-9]{0,6}$/.test(x))return false;
   const m=/^([A-Z]+)([0-9]+)$/.exec(x)!;
   let col=0;for(const c of m[1])col=col*26+c.charCodeAt(0)-64;
   return col<=16384&&Number(m[2])<=1048576;
 }
-export function readCell(api: CellApi) {
-  if(typeof api.asc_getCellInfo!=='function'||typeof api.asc_getActiveWorksheetIndex!=='function'||typeof api.asc_getWorksheetName!=='function')throw Error('Cell identity API unavailable');
-  const index=api.asc_getActiveWorksheetIndex();
-  if(typeof index!=='number'||!Number.isInteger(index)||index<0)throw Error('Invalid worksheet');
-  const sheet=api.asc_getWorksheetName(index),info=api.asc_getCellInfo();
-  if(typeof sheet!=='string'||!sheet||sheet.length>31||!info||typeof info.asc_getName!=='function'||typeof info.asc_getText!=='function'||typeof info.asc_getFormula!=='function')throw Error('Cell identity or formula API unavailable');
-  const cell=info.asc_getName(),text=info.asc_getText(),formula=info.asc_getFormula();
-  if(!validCellAddress(cell)||typeof text!=='string'||text.length>2000||typeof formula!=='string'||formula.length>2000)throw Error('Select one supported cell');
-  return {sheet,index,cell,text,formula};
+export function readCell(ctx:LiveCellApi) {
+ const {api,reference,cells}=ctx;
+ if(api.canEdit?.()!==true||api.asc_getCellEditMode?.()!==false||api.wbModel?.getActiveWs?.()?.selectionRange?.ranges?.length!==1)throw Error('Select one editable cell');
+ const info=api.asc_getCellInfo?.();
+ if(!info||info.asc_getSelectionType?.()!==cells||typeof info.asc_getUserProtected!=='function'||info.asc_getUserProtected()||typeof info.asc_getLocked!=='function'||info.asc_getLocked()||info.asc_getLockedTable?.()||info.asc_getLockedPivotTable?.())throw Error('Unsupported or protected cell');
+ const cell=normalizeSingleCellReference(api.asc_getActiveRangeStr?.(reference,false,true));
+ const active=normalizeSingleCellReference(api.asc_getActiveRangeStr?.(reference,true,true));
+ const index=api.asc_getActiveWorksheetIndex?.(),id=api.asc_getActiveWorksheetId?.();
+ if(!cell||cell!==active||typeof index!=='number'||!Number.isInteger(index)||index<0||!(typeof id==='string'&&id||typeof id==='number'&&Number.isFinite(id)))throw Error('Invalid cell identity');
+ const sheet=api.asc_getWorksheetName?.(index),raw=info.text;
+ if(typeof sheet!=='string'||!sheet||sheet.length>31||typeof raw!=='string'||raw.length>2000)throw Error('Cell content unavailable');
+ return {sheet,index,id,cell,text:raw,formula:raw.startsWith('=')?raw:''};
 }
 // Narrow formula grammar: numeric literals, local A1 references, + - * /,
 // parentheses, SUM/AVERAGE/MIN/MAX of one local range. No external references.
@@ -49,18 +58,29 @@ export function validCellValue(value: unknown): value is string {
  // Prevent spreadsheet auto-interpretation of other formula prefixes.
  return !/^\s*[=+@-]/.test(value)||/^-?[0-9]+(?:\.[0-9]+)?$/.test(value);
 }
-export function replaceCell(api: CellApi,expected: unknown,value: unknown):void {
- if(!validCellValue(value)||typeof api.pluginMethod_PasteText!=='function')throw Error('Unsupported cell value or formula');
- const now=readCell(api);
- if(!expected||typeof expected!=='object'||Object.keys(expected).length!==5||!Object.entries(now).every(([k,v])=>Object.hasOwn(expected,k)&&(expected as Record<string,unknown>)[k]===v))throw Error('Cell or worksheet changed; capture again');
- api.pluginMethod_PasteText(value);
+export function replaceCell(ctx:LiveCellApi,expected:unknown,value:unknown):void {
+ if(!validCellValue(value)||typeof ctx.api.asc_PasteData!=='function')throw Error('Unsupported cell value or formula');
+ const now=readCell(ctx);
+ if(!expected||typeof expected!=='object'||Array.isArray(expected)||Object.keys(expected).length!==6||!Object.entries(now).every(([k,v])=>Object.hasOwn(expected,k)&&(expected as Record<string,unknown>)[k]===v))throw Error('Cell or worksheet changed; capture again');
+ // Native clipboard path; dispatch only, not a confirmed save.
+ ctx.api.asc_PasteData(ctx.clipboard,value);
 }
 export function requireHostCellApi(format:string):CellApi{
  if(format.toUpperCase()!=='XLSX'||!isDocumentContentReady()||getDocumentOpenError()||getReadonlyMode())throw Error('Spreadsheet unavailable or readonly');
- const api=getEditorApi();if(!api)throw Error('Editor unavailable');
- return api as unknown as CellApi;
+ const ctx=getEditorContext();if(!ctx)throw Error('Editor unavailable');
+ return ctx.api as unknown as CellApi;
 }
-
+export function requireLiveCellApi(format:string):LiveCellApi{
+ const api=requireHostCellApi(format),ctx=getEditorContext();
+ if(!ctx||ctx.api!==api)throw Error('Editor changed');
+ const asc=ctx.Asc as {referenceType?:{A?:number};c_oAscSelectionType?:{RangeCells?:number}};
+ const reference=asc.referenceType?.A,cells=asc.c_oAscSelectionType?.RangeCells;
+ // Text clipboard constant is resolved from the actual editor frame.
+ const frame=Array.from(document.querySelectorAll('iframe')).find(f=>{try{const w=f.contentWindow as unknown as {Asc?:unknown};return w?.Asc===ctx.Asc}catch{return false}});
+ const clipboard=(frame?.contentWindow as unknown as {AscCommon?:{c_oAscClipboardDataFormat?:{Text?:number}}}|null)?.AscCommon?.c_oAscClipboardDataFormat?.Text;
+ if(typeof reference!=='number'||typeof cells!=='number'||typeof clipboard!=='number')throw Error('Cell SDK unavailable');
+ return {api,reference,cells,clipboard};
+}
 
 /** Accept only local A1 references, with optional absolute markers.
  * A degenerate range (B6:B6) is one cell; distinct endpoints are not.
