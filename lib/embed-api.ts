@@ -1,3 +1,4 @@
+import { readCell, replaceCell, requireHostCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
 import { hostSaveOrigin } from './host-save';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
@@ -14,7 +15,9 @@ type EmbedMessageType =
   | 'document:save'
   | 'document:get-state'
   | 'document:selection-read'
-  | 'document:selection-replace';
+  | 'document:selection-replace'
+  | 'document:cell-read'
+  | 'document:cell-replace';
 
 type EmbedMessage = {
   id?: string;
@@ -227,6 +230,21 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         break;
       }
 
+      case 'document:cell-read':
+      case 'document:cell-replace': {
+        if (!hostSaveOrigin() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
+          throw new Error('Host cell access not enabled');
+        }
+        const format = (getDocmentObj()?.fileName || '').split('.').pop() || '';
+        const api = requireHostCellApi(format);
+        if (message.type === 'document:cell-read') {
+          postToParent('document:cell', { cell: readCell(api) }, message.id);
+        } else {
+          replaceCell(api, payload.expected, payload.value);
+          postToParent('document:cell-dispatched', {}, message.id);
+        }
+        break;
+      }
       case 'document:get-state':
         postToParent(
           'document:state',
@@ -268,6 +286,6 @@ export function initEmbedApi(): void {
 
   window.addEventListener('load', () => {
     if (hostSaveOrigin()) parentOrigin = hostSaveOrigin()!;
-    postToParent('document:ready', { hostSave: Boolean(hostSaveOrigin()), selectionEdit: Boolean(hostSaveOrigin()) });
+    postToParent('document:ready', { hostSave: Boolean(hostSaveOrigin()), selectionEdit: Boolean(hostSaveOrigin()), cellEdit: Boolean(hostSaveOrigin()) });
   });
 }
