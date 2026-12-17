@@ -8,3 +8,7 @@ Opt-in hostSave=1, exact HTTPS embedOrigin and direct parent source. Only DOCX/P
 On the deployed build, the DOCX menu and proposal worked but confirmation threw `this.ReplaceTextSmart is not a function`. On PPTX the highlighted title was classified as non-text. This revision uses the exported asc_PasteHtmlAsText entry point with escaped text, fixed line breaks and completion callbacks and checks a second native text read when slide bounds are ambiguous. It never retries after dispatch.
 
 Pending live checks after deployment: select a substring in Word and a slide title, attach via context menu and toolbar, confirm once, inspect surrounding text, save and reopen. A selected shape without highlighted text must not be attached. Also repeat with a changed selection and a read-only file. Do not count dispatch as persistence.
+
+### Follow-up on the deployed #13 build
+
+DOCX returned Replacement unavailable. PPTX selection was read via the chat action. When asc_PasteHtmlAsText is absent, use pluginMethod_InputText for a single literal line after the same validation and re-read. Reject multiline and tab input on this path. No second attempt on error. A dispatch alone is not proof of a change. Check the visible text, save, reopen and check again.
