@@ -91,7 +91,7 @@ export function installHostContextMenu(win:Window):boolean {
    const view=kind==='XLSX'?{}:this.getView(),menu=kind==='XLSX'?this.currentMenu:(view as ReturnType<Controller['getView']>).currentMenu;
    if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu)){console.info('[OfficeSuite Excel AI] excluded native menu');return result;}
    if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function'){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] menu contract unavailable');return result;}
-   const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format));
+   const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format),format);
    let captured:string;
    try{captured=capture()}catch(error){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] capture unavailable', error instanceof Error&&['Unsupported selection','Unsupported cell','Select one cell','Invalid sheet','Unsupported cell content'].includes(error.message)?error.message:'SDK unavailable');return result;}
    const item=new Item({caption:'Allega all’assistente AI'});

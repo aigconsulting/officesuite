@@ -221,9 +221,9 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         const format = (getDocmentObj()?.fileName || '').split('.').pop() || '';
         const api = requireHostSelectionApi(format);
         if (message.type === 'document:selection-read') {
-          postToParent('document:selection', { text: readSelection(api) }, message.id);
+          postToParent('document:selection', { text: readSelection(api, format) }, message.id);
         } else {
-          replaceSelection(api, payload.expected, payload.replacement);
+          replaceSelection(api, payload.expected, payload.replacement, format);
           // The vendor method has no completion receipt: do not claim persisted or verified changes.
           postToParent('document:selection-dispatched', {}, message.id);
         }

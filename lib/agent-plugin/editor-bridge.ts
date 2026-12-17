@@ -85,6 +85,7 @@ export interface EditorContext {
  * from either. `Asc` also carries the namespace used to build SDK objects.
  */
 interface EditorWindow {
+  AscCommon?: { c_oAscClipboardDataFormat?: { Text?: number } };
   editor?: unknown;
   Asc?: EditorAsc & { editor?: unknown };
 }
@@ -165,4 +166,10 @@ export function requireEditorContext(): EditorContext {
   const ctx = getEditorContext();
   if (!ctx) throw new EditorNotReadyError();
   return ctx;
+}
+
+/** Use the clipboard enum from exactly the frame that owns this editor. */
+export function editorTextFormat(api: unknown): number | undefined {
+  const win = findEditorWindow();
+  return win && resolveApi(win) === api ? win.AscCommon?.c_oAscClipboardDataFormat?.Text : undefined;
 }
