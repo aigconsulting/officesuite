@@ -1,6 +1,7 @@
 import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
 import { hostSaveOrigin } from './host-save';
+import { onDirtyChange } from './unsaved-guard';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
 import { handleDocumentOperation, loadEditorApi } from './converter';
 import { openDocumentFromUrl } from './document';
@@ -285,7 +286,17 @@ export function initEmbedApi(): void {
   });
 
   window.addEventListener('load', () => {
-    if (hostSaveOrigin()) parentOrigin = hostSaveOrigin()!;
-    postToParent('document:ready', { hostSave: Boolean(hostSaveOrigin()), selectionEdit: Boolean(hostSaveOrigin()), cellEdit: Boolean(hostSaveOrigin()) });
+    if (hostSaveOrigin()) {
+      parentOrigin = hostSaveOrigin()!;
+      // Tell the host when the document gains or loses unsaved edits, so it can
+      // stop treating a merely opened document as one with work to protect.
+      onDirtyChange((modified) => postToParent('document:changed', { modified }));
+    }
+    postToParent('document:ready', {
+      hostSave: Boolean(hostSaveOrigin()),
+      selectionEdit: Boolean(hostSaveOrigin()),
+      cellEdit: Boolean(hostSaveOrigin()),
+      changeEvents: Boolean(hostSaveOrigin()),
+    });
   });
 }

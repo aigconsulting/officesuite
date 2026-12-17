@@ -108,6 +108,32 @@ describe('embed-api', () => {
     });
   });
 
+  describe('host change events', () => {
+    it('advertises change events and reports dirty transitions to the save host', async () => {
+      window.history.pushState({}, '', '/?embed=1');
+      vi.doMock('../../lib/host-save', () => ({ hostSaveOrigin: () => 'https://host.example' }));
+      const guard = await import('../../lib/unsaved-guard');
+      guard.resetUnsavedGuardForTests();
+      const { initEmbedApi } = await import('../../lib/embed-api');
+      initEmbedApi();
+      window.dispatchEvent(new Event('load'));
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'document:ready', payload: expect.objectContaining({ changeEvents: true }) }),
+        'https://host.example',
+      );
+      guard.markDocumentDirty();
+      guard.markDocumentSaved();
+      type Posted = { type?: string; payload?: { modified?: boolean } };
+      const changes = postMessageSpy.mock.calls
+        .map((call: unknown[]) => call[0] as Posted)
+        .filter((msg: Posted) => msg?.type === 'document:changed')
+        .map((msg: Posted) => msg.payload?.modified);
+      expect(changes).toEqual([true, false]);
+      vi.doUnmock('../../lib/host-save');
+      guard.resetUnsavedGuardForTests();
+    });
+  });
+
   describe('message handling', () => {
     it('ignores messages that lack a document: prefix', async () => {
       window.history.pushState({}, '', '/?embed=1');
