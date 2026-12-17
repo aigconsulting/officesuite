@@ -25,6 +25,16 @@ describe('host selection adapter', () => {
     await replaceSelection(editor, 'Testo originale', 'Altro', 'pptx');
     expect(editor.asc_PasteHtmlAsText).toHaveBeenCalledWith('<span>Altro</span>', expect.any(Function), expect.any(Function));
   });
+  it('uses literal input only for single lines on WASM builds without the paste API', async () => {
+    const input = vi.fn();
+    const editor = { ...api(), asc_PasteHtmlAsText: undefined, pluginMethod_InputText: input };
+    expect(() => replaceSelection(editor, 'stale', 'Nuovo')).toThrow();
+    expect(() => replaceSelection(editor, 'Testo originale', 'Uno\nDue')).toThrow();
+    expect(() => replaceSelection({ ...editor, canEdit: () => false }, 'Testo originale', 'x')).toThrow();
+    expect(input).not.toHaveBeenCalled();
+    await replaceSelection(editor, 'Testo originale', '<A> & B');
+    expect(input).toHaveBeenCalledExactlyOnceWith('<A> & B');
+  });
   it('reports rejection without retrying', async () => {
     const editor = { ...api(), asc_PasteHtmlAsText: vi.fn(() => false) };
     await expect(replaceSelection(editor, 'Testo originale', 'Altro')).rejects.toThrow();
