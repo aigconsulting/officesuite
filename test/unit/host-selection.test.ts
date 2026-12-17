@@ -6,14 +6,29 @@ describe('host selection adapter', () => {
     return {
       pluginMethod_GetSelectionType: () => 'text',
       pluginMethod_GetSelectedText: () => text,
-      pluginMethod_ReplaceTextSmart: vi.fn(),
+      asc_PasteHtmlAsText: vi.fn((_html: string, done: () => void) => done()),
     };
   }
-  it('reads bounded text and dispatches a literal replacement', () => {
+  it('reads bounded text and dispatches a literal replacement', async () => {
     const editor = api();
     expect(readSelection(editor)).toBe('Testo originale');
-    replaceSelection(editor, 'Testo originale', 'Nuovo testo\nSeconda riga');
-    expect(editor.pluginMethod_ReplaceTextSmart).toHaveBeenCalledWith(['Nuovo testo', 'Seconda riga']);
+    await replaceSelection(editor, 'Testo originale', '<Nuovo> & testo\nSeconda riga');
+    expect(editor.asc_PasteHtmlAsText).toHaveBeenCalledWith('<span>&lt;Nuovo&gt; &amp; testo<br>Seconda riga</span>', expect.any(Function), expect.any(Function));
+  });
+  it('requires matching plain text on slides with ambiguous geometry', async () => {
+    const editor = { ...api(), pluginMethod_GetSelectionType: () => 'drawing', asc_GetSelectedText: () => 'Testo originale' };
+    expect(() => readSelection(editor)).toThrow();
+    expect(readSelection(editor, 'pptx')).toBe('Testo originale');
+    expect(() => readSelection({ ...editor, asc_GetSelectedText: () => null }, 'pptx')).toThrow();
+    expect(() => replaceSelection({ ...editor, canEdit: () => false }, 'Testo originale', 'Altro', 'pptx')).toThrow();
+    expect(editor.asc_PasteHtmlAsText).not.toHaveBeenCalled();
+    await replaceSelection(editor, 'Testo originale', 'Altro', 'pptx');
+    expect(editor.asc_PasteHtmlAsText).toHaveBeenCalledWith('<span>Altro</span>', expect.any(Function), expect.any(Function));
+  });
+  it('reports rejection without retrying', async () => {
+    const editor = { ...api(), asc_PasteHtmlAsText: vi.fn(() => false) };
+    await expect(replaceSelection(editor, 'Testo originale', 'Altro')).rejects.toThrow();
+    expect(editor.asc_PasteHtmlAsText).toHaveBeenCalledTimes(1);
   });
   it('rejects stale selections, empty or oversized content and unavailable methods', () => {
     const editor = api();
@@ -21,6 +36,6 @@ describe('host selection adapter', () => {
     expect(() => replaceSelection(editor, 'Testo originale', 'x'.repeat(8001))).toThrow();
     expect(() => readSelection(api(''))).toThrow();
     expect(() => readSelection({})).toThrow();
-    expect(editor.pluginMethod_ReplaceTextSmart).not.toHaveBeenCalled();
+    expect(editor.asc_PasteHtmlAsText).not.toHaveBeenCalled();
   });
 });

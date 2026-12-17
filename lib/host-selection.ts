@@ -6,31 +6,51 @@ const MAX_TEXT = 8000;
 type SelectionApi = {
   pluginMethod_GetSelectionType?: () => unknown;
   pluginMethod_GetSelectedText?: () => unknown;
-  pluginMethod_ReplaceTextSmart?: (lines: string[]) => unknown;
+  asc_GetSelectedText?: (plain: boolean) => unknown;
+  asc_PasteHtmlAsText?: (html: string, done: () => void, fail: () => void) => unknown;
+  canEdit?: () => boolean;
 };
 
-export function readSelection(api: SelectionApi): string {
+export function readSelection(api: SelectionApi, format = 'DOCX'): string {
   if (typeof api.pluginMethod_GetSelectionType !== 'function' ||
       typeof api.pluginMethod_GetSelectedText !== 'function') {
     throw new Error('Selection API unavailable');
   }
-  if (api.pluginMethod_GetSelectionType() !== 'text') throw new Error('Select text first');
+  const type = api.pluginMethod_GetSelectionType();
+  const slide = format.toUpperCase() === 'PPTX';
+  if (!slide && type !== 'text') throw new Error('Select text first');
   const text = api.pluginMethod_GetSelectedText();
+  // Slide selection bounds can have zero width. Require a second, plain
+  // selection read before accepting a non-text classification.
+  if (type !== 'text' && (typeof api.asc_GetSelectedText !== 'function' ||
+      api.asc_GetSelectedText(true) !== text)) throw new Error('Select text first');
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) {
     throw new Error('Selection empty or too large');
   }
   return text.replace(/\r\n?/g, '\n');
 }
 
-export function replaceSelection(api: SelectionApi, expected: unknown, replacement: unknown): void {
+export function replaceSelection(api: SelectionApi, expected: unknown, replacement: unknown, format = 'DOCX'): Promise<void> {
   if (typeof expected !== 'string' || typeof replacement !== 'string' ||
       !expected.trim() || !replacement.trim() || expected.length > MAX_TEXT ||
       replacement.length > MAX_TEXT || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(replacement)) {
     throw new Error('Invalid replacement');
   }
-  if (typeof api.pluginMethod_ReplaceTextSmart !== 'function') throw new Error('Replacement unavailable');
-  if (readSelection(api) !== expected) throw new Error('Selection changed; select and review again');
-  api.pluginMethod_ReplaceTextSmart(replacement.split(/\r\n|\r|\n/));
+  const paste = api.asc_PasteHtmlAsText;
+  if (typeof paste !== 'function' || api.canEdit?.() === false) throw new Error('Replacement unavailable');
+  if (readSelection(api, format) !== expected) throw new Error('Selection changed; select and review again');
+  // The SDK exposes this text insertion entry point in both editors.
+  // Only fixed line breaks are markup. Never pass model HTML to the SDK.
+  const literal = replacement.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/\r\n?|\n/g, '<br>');
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Check the editor before retrying')), 7000);
+    const done = () => { clearTimeout(timer); resolve(); };
+    const fail = () => { clearTimeout(timer); reject(new Error('Replacement refused')); };
+    try {
+      if (paste.call(api, '<span>' + literal + '</span>', done, fail) === false) fail();
+    } catch { fail(); }
+  });
 }
 
 export function requireHostSelectionApi(format: string): SelectionApi {
