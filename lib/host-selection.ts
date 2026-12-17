@@ -1,4 +1,4 @@
-import { editorTextFormat, getEditorApi } from './agent-plugin/editor-bridge';
+import { getEditorApi } from './agent-plugin/editor-bridge';
 import { isDocumentContentReady, getDocumentOpenError } from './onlyoffice/open-state';
 import { getReadonlyMode } from './onlyoffice/readonly';
 
@@ -7,7 +7,7 @@ type SelectionApi = {
   pluginMethod_GetSelectionType?: () => unknown;
   pluginMethod_GetSelectedText?: () => unknown;
   asc_GetSelectedText?: (plain: boolean) => unknown;
-  asc_PasteData?: (format: number, text: string) => unknown;
+  asc_PasteHtmlAsText?: (html: string, done: () => void, fail: () => void) => unknown;
   canEdit?: () => boolean;
 };
 
@@ -30,20 +30,27 @@ export function readSelection(api: SelectionApi, format = 'DOCX'): string {
   return text.replace(/\r\n?/g, '\n');
 }
 
-export function replaceSelection(api: SelectionApi, expected: unknown, replacement: unknown, format = 'DOCX'): void {
+export function replaceSelection(api: SelectionApi, expected: unknown, replacement: unknown, format = 'DOCX'): Promise<void> {
   if (typeof expected !== 'string' || typeof replacement !== 'string' ||
       !expected.trim() || !replacement.trim() || expected.length > MAX_TEXT ||
       replacement.length > MAX_TEXT || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(replacement)) {
     throw new Error('Invalid replacement');
   }
-  const plain = editorTextFormat(api);
-  if (typeof plain !== 'number' || !Number.isInteger(plain) || typeof api.asc_PasteData !== 'function' ||
-      api.canEdit?.() === false) throw new Error('Replacement unavailable');
+  const paste = api.asc_PasteHtmlAsText;
+  if (typeof paste !== 'function' || api.canEdit?.() === false) throw new Error('Replacement unavailable');
   if (readSelection(api, format) !== expected) throw new Error('Selection changed; select and review again');
-  // The WASM plugin wrapper invokes a missing this.ReplaceTextSmart.
-  // Never retry after dispatch: a second paste could duplicate the edit.
-  if (api.asc_PasteData(plain, replacement.replace(/\r\n?/g, '\n')) === false)
-    throw new Error('Replacement refused');
+  // The SDK exposes this text insertion entry point in both editors.
+  // Only fixed line breaks are markup. Never pass model HTML to the SDK.
+  const literal = replacement.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/\r\n?|\n/g, '<br>');
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Check the editor before retrying')), 7000);
+    const done = () => { clearTimeout(timer); resolve(); };
+    const fail = () => { clearTimeout(timer); reject(new Error('Replacement refused')); };
+    try {
+      if (paste.call(api, '<span>' + literal + '</span>', done, fail) === false) fail();
+    } catch { fail(); }
+  });
 }
 
 export function requireHostSelectionApi(format: string): SelectionApi {
