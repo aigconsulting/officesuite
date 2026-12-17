@@ -35,6 +35,13 @@ describe('host selection adapter', () => {
     await replaceSelection(editor, 'Testo originale', '<A> & B');
     expect(input).toHaveBeenCalledExactlyOnceWith('<A> & B');
   });
+  it('preserves selected word separators exactly once', async () => {
+    const input = vi.fn();
+    const editor = { ...api('Modificare '), asc_PasteHtmlAsText: undefined, pluginMethod_InputText: input };
+    await replaceSelection(editor, 'Modificare ', 'Verificato', 'PPTX');
+    await replaceSelection(editor, 'Modificare ', 'Verificato ', 'PPTX');
+    expect(input.mock.calls).toEqual([['Verificato '], ['Verificato ']]);
+  });
   it('reports rejection without retrying', async () => {
     const editor = { ...api(), asc_PasteHtmlAsText: vi.fn(() => false) };
     await expect(replaceSelection(editor, 'Testo originale', 'Altro')).rejects.toThrow();

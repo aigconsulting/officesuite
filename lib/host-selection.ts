@@ -40,17 +40,23 @@ export function replaceSelection(api: SelectionApi, expected: unknown, replaceme
   const paste = api.asc_PasteHtmlAsText;
   if (api.canEdit?.() === false) throw new Error('Replacement unavailable');
   if (readSelection(api, format) !== expected) throw new Error('Selection changed; select and review again');
+  // Double-clicking a word may select its following separator too.
+  const before = expected.match(/^[ \u00a0]+/)?.[0] ?? '';
+  const after = expected.match(/[ \u00a0]+$/)?.[0] ?? '';
+  const text = (before && !/^\s/.test(replacement) ? before : '') + replacement +
+    (after && !/\s$/.test(replacement) ? after : '');
+  if (text.length > MAX_TEXT) throw new Error('Invalid replacement');
   // Some WASM packages expose only the literal keyboard input method.
   // Never send a second command after a failed or uncertain dispatch.
   if (typeof paste !== 'function') {
     if (typeof api.pluginMethod_InputText !== 'function') throw new Error('Replacement unavailable');
     if (/[\r\n\t]/.test(replacement)) throw new Error('In questo editor seleziona una sola riga e proponi testo senza a capo o tabulazioni.');
-    if (api.pluginMethod_InputText(replacement) === false) throw new Error('Replacement refused');
+    if (api.pluginMethod_InputText(text) === false) throw new Error('Replacement refused');
     return Promise.resolve();
   }
   // The SDK exposes this text insertion entry point in both editors.
   // Only fixed line breaks are markup. Never pass model HTML to the SDK.
-  const literal = replacement.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  const literal = text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/\r\n?|\n/g, '<br>');
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Check the editor before retrying')), 7000);
