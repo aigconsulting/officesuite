@@ -25,10 +25,27 @@ import { isEmbedMode } from './embed-mode';
 let dirty = false;
 let installed = false;
 let lastEditAt = 0;
+const dirtyListeners = new Set<(dirty: boolean) => void>();
+
+/**
+ * Subscribe to transitions of the unsaved flag. The embed host uses it to know
+ * whether the document really holds unsaved edits, instead of assuming it does
+ * from the moment the editor opens. Returns the unsubscribe function.
+ */
+export function onDirtyChange(listener: (dirty: boolean) => void): () => void {
+  dirtyListeners.add(listener);
+  return () => dirtyListeners.delete(listener);
+}
+
+function setDirty(next: boolean): void {
+  if (dirty === next) return;
+  dirty = next;
+  for (const listener of dirtyListeners) listener(next);
+}
 
 /** The editor reported an edit (`onDocumentStateChange` with modified = true). */
 export function markDocumentDirty(): void {
-  dirty = true;
+  setDirty(true);
   lastEditAt = Date.now();
 }
 
@@ -43,12 +60,12 @@ export function getLastEditAt(): number {
 
 /** The document's bytes reached the user's disk: nothing is at risk any more. */
 export function markDocumentSaved(): void {
-  dirty = false;
+  setDirty(false);
 }
 
 /** A different document is taking over the editor; its edit history is not ours. */
 export function resetUnsavedChanges(): void {
-  dirty = false;
+  setDirty(false);
 }
 
 export function hasUnsavedChanges(): boolean {
@@ -78,6 +95,7 @@ export function installUnsavedChangesGuard(): void {
  */
 export function resetUnsavedGuardForTests(): void {
   dirty = false;
+  dirtyListeners.clear();
   lastEditAt = 0;
   if (installed && typeof window !== 'undefined') {
     window.removeEventListener('beforeunload', handleBeforeUnload);

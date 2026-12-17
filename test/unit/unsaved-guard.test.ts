@@ -4,6 +4,7 @@ import {
   installUnsavedChangesGuard,
   markDocumentDirty,
   markDocumentSaved,
+  onDirtyChange,
   resetUnsavedChanges,
   resetUnsavedGuardForTests,
 } from '../../lib/unsaved-guard';
@@ -79,5 +80,16 @@ describe('unsaved changes guard', () => {
 
     expect(addEventListener.mock.calls.filter(([type]) => type === 'beforeunload')).toHaveLength(1);
     addEventListener.mockRestore();
+  });
+
+  it('reports only transitions of the unsaved flag to subscribers', () => {
+    const seen: boolean[] = [];
+    onDirtyChange((dirty) => seen.push(dirty));
+    markDocumentDirty();
+    markDocumentDirty();
+    markDocumentSaved();
+    resetUnsavedChanges();
+    markDocumentDirty();
+    expect(seen).toEqual([true, false, true]);
   });
 });
