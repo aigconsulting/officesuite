@@ -218,14 +218,14 @@ File > Rename is enabled and, instead of renaming locally, posts the new name
 (without extension) to the host:
 
 ```js
-{ type: 'document:rename-request', title: 'New name' }
+{ type: 'document:rename-request', payload: { title: 'New name' } }
 ```
 
 The host stores it and confirms by sending the title back; the same message
 also updates the title when the host renamed the document on its own side:
 
 ```js
-iframe.contentWindow.postMessage({ type: 'document:set-title', title: 'New name' }, editorOrigin);
+iframe.contentWindow.postMessage({ type: 'document:set-title', payload: { title: 'New name' } }, editorOrigin);
 ```
 
 `document:set-title` is accepted only from the direct parent at the `hostSave`
