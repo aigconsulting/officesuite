@@ -9,6 +9,10 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **Printing works when the editor is embedded in a host page.** With
+  `?hostPrint=1` (next to `hostSave=1`) Print and Ctrl+P hand the rendered PDF to
+  the host page as a `document:print` message instead of downloading it, on every
+  browser (Safari used to download a PDF and report "File saved").
 - **Saving now writes back into your own file.** Pick the file once and every
   save after that goes straight into it -- no "save as" dialog each time, and
   no "a file with that name already exists" prompt. The document ends up where
