@@ -9,6 +9,10 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **Renaming works when the editor is embedded in a host page.** With
+  `?hostRename=1` (next to `hostSave=1`) File > Rename sends the new name to the
+  host page (`document:rename-request`), and the host can update the title shown
+  in the editor with `document:set-title`.
 - **Printing works when the editor is embedded in a host page.** With
   `?hostPrint=1` (next to `hostSave=1`) Print and Ctrl+P hand the rendered PDF to
   the host page as a `document:print` message instead of downloading it, on every
