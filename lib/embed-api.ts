@@ -2,6 +2,7 @@ import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
 import { hostSaveOrigin } from './host-save';
 import { hostPrintEnabled } from './onlyoffice/guards/host-print';
+import { cleanTitle, hostRenameEnabled, onRenameRequest, setEditorTitle } from './host-rename';
 import { onDirtyChange } from './unsaved-guard';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
 import { handleDocumentOperation, loadEditorApi } from './converter';
@@ -19,7 +20,8 @@ type EmbedMessageType =
   | 'document:selection-read'
   | 'document:selection-replace'
   | 'document:cell-read'
-  | 'document:cell-replace';
+  | 'document:cell-replace'
+  | 'document:set-title';
 
 type EmbedMessage = {
   id?: string;
@@ -247,6 +249,19 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         }
         break;
       }
+      case 'document:set-title': {
+        if (!hostRenameEnabled() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
+          break;
+        }
+        const current = getDocmentObj();
+        const ext = (current?.fileName || '').split('.').pop() || '';
+        if (setEditorTitle(window.editor as never, payload.title, ext)) {
+          // Later saves carry the new name too.
+          const title = cleanTitle(payload.title, ext)!;
+          setDocmentObj({ ...current, fileName: ext ? `${title}.${ext}` : title });
+        }
+        break;
+      }
       case 'document:get-state':
         postToParent(
           'document:state',
@@ -292,6 +307,7 @@ export function initEmbedApi(): void {
       // Tell the host when the document gains or loses unsaved edits, so it can
       // stop treating a merely opened document as one with work to protect.
       onDirtyChange((modified) => postToParent('document:changed', { modified }));
+      if (hostRenameEnabled()) onRenameRequest((title) => postToParent('document:rename-request', { title }));
     }
     postToParent('document:ready', {
       hostSave: Boolean(hostSaveOrigin()),
@@ -299,6 +315,7 @@ export function initEmbedApi(): void {
       cellEdit: Boolean(hostSaveOrigin()),
       changeEvents: Boolean(hostSaveOrigin()),
       hostPrint: hostPrintEnabled(),
+      hostRename: hostRenameEnabled(),
     });
   });
 }

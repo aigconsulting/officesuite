@@ -1,4 +1,5 @@
 import 'ranui/message';
+import { hostRenameEnabled, requestRename } from './host-rename';
 import { getOnlyOfficeLang, t } from '@ranuts/shared/i18n';
 import { DOCUMENT_TYPE_MAP } from '@ranuts/shared/document-utils';
 import { prepareEditorIframe } from './onlyoffice/iframe-guards';
@@ -241,6 +242,8 @@ function createPersonalEditorInstance(config: {
       },
     },
     events: {
+      // File -> Rename exists only when this handler is set (api.js: canRename).
+      ...(hostRenameEnabled() ? { onRequestRename: (event: unknown) => requestRename(event, normalizedType) } : {}),
       onAppReady: () => {
         // The pdf editor's offline path differs from word/cell/slide: those
         // apps' Offline controllers fetch document.url and convert it
