@@ -195,3 +195,17 @@ sendEditorCommand('document:get-state');
 | iframe → parent | `document:saved`            | Save complete, file returned                    |
 | iframe → parent | `document:state`            | Current state response                          |
 | iframe → parent | `document:error`            | Operation failed                                |
+
+## Host-managed printing (`hostPrint=1`)
+
+Opt-in next to `hostSave=1`. Inside a sandboxed host iframe the vendor print path
+cannot work (`print()` needs `allow-modals`, the PDF viewer is blocked in sandboxed
+frames, Safari downloads the PDF instead). With `hostPrint=1` every print request
+(File > Print, Ctrl+P) is rendered to PDF and posted to the host:
+
+```js
+{ type: 'document:print', fileName: 'Name.pdf', buffer: ArrayBuffer }
+```
+
+The host prints it (for example a hidden same-origin iframe and `print()`).
+`document:ready` reports `hostPrint: true` when the option is active.
