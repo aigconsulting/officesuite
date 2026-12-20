@@ -22,6 +22,7 @@ import 'ranui/select';
 import { initWebMcp } from './lib/web-mcp';
 import { hasUnsavedChanges, installUnsavedChangesGuard } from './lib/unsaved-guard';
 import { initDocumentHistory } from './lib/history';
+import { isEmbedMode } from './lib/embed-mode';
 import '@khmyznikov/pwa-install';
 import './styles/base.css';
 
@@ -336,5 +337,9 @@ const initPwaInstall = () => {
   document.body.appendChild(builder.build());
 };
 
-// Start PWA initialization after short delay to ensure everything is settled
-setTimeout(initPwaInstall, 1000);
+// Start PWA initialization after short delay to ensure everything is settled.
+// Never inside a host page: the prompt would belong to the editor, not to the
+// app the user is in, and a cross-site iframe often has no persistent storage
+// (Safari partitions it), so `use-local-storage` cannot remember the dismissal
+// and the prompt came back on every reload.
+if (!isEmbedMode()) setTimeout(initPwaInstall, 1000);

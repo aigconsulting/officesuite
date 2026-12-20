@@ -29,6 +29,14 @@ test.describe('embed mode activation', () => {
     await expect(page.locator('body')).toHaveClass(/embed-mode/);
   });
 
+  test('does not show the PWA install prompt inside a host page', async ({ page }) => {
+    await openEmbed(page);
+    await expect(page.locator('body')).toHaveClass(/embed-mode/);
+    // initPwaInstall runs 1s after load; wait past it.
+    await page.waitForTimeout(2000);
+    await expect(page.locator('pwa-install')).toHaveCount(0);
+  });
+
   test('does NOT add embed-mode class without embed query param', async ({ page }) => {
     await page.goto('/');
     const classes = await page.locator('body').getAttribute('class');
