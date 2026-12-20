@@ -2,6 +2,7 @@ import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
 import { hostSaveOrigin } from './host-save';
 import { hostPrintEnabled } from './onlyoffice/guards/host-print';
+import { hostDownloadEnabled } from './host-download';
 import { cleanTitle, hostRenameEnabled, onRenameRequest, setEditorTitle } from './host-rename';
 import { onDirtyChange } from './unsaved-guard';
 import { getDocmentObj, setDocmentObj } from '@ranuts/shared/store';
@@ -315,6 +316,7 @@ export function initEmbedApi(): void {
       cellEdit: Boolean(hostSaveOrigin()),
       changeEvents: Boolean(hostSaveOrigin()),
       hostPrint: hostPrintEnabled(),
+      hostDownload: hostDownloadEnabled(),
       hostRename: hostRenameEnabled(),
     });
   });

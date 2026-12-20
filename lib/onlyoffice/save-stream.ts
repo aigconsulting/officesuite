@@ -1,4 +1,5 @@
 import { hostSaveOrigin } from '../host-save';
+import { requestHostDownload } from '../host-download';
 import { getDocmentObj } from '@ranuts/shared/store';
 import { t } from '@ranuts/shared/i18n';
 import { X2TConverter, saveFileToDisk } from '@ranuts/converter';
@@ -130,8 +131,12 @@ function routeSavedFile(file: File): void {
 
   // In host-managed mode explicit native export downloads a copy, never
   // acknowledges persistence in the host project.
+  // With hostDownload=1 the host page downloads it: a download started here, after
+  // the conversion, has no user activation left and the browser drops it.
   if (isEmbedMode()) {
-    void saveFileToDisk(file, file.name).catch(notifyOperationFailed);
+    void requestHostDownload(file)
+      .then((sent) => (sent ? undefined : saveFileToDisk(file, file.name)))
+      .catch(notifyOperationFailed);
     return;
   }
 

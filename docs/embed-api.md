@@ -210,6 +210,21 @@ frames, Safari downloads the PDF instead). With `hostPrint=1` every print reques
 The host prints it (for example a hidden same-origin iframe and `print()`).
 `document:ready` reports `hostPrint: true` when the option is active.
 
+## Host-managed downloads (`hostDownload=1`)
+
+Opt-in next to `hostSave=1`. File > Download as / Save as converts inside the
+editor and only then saves the file, when the click's user activation has
+expired: a download started from a cross-origin sandboxed iframe without it is
+dropped by the browser (Safari silently), while the editor still reported the
+file as saved. With `hostDownload=1` the finished file is posted to the host:
+
+```js
+{ type: 'document:download', fileName: 'Name.pdf', mimeType: 'application/pdf', buffer: ArrayBuffer }
+```
+
+The host, which is the top-level page, downloads it. No toast is shown in the
+editor. `document:ready` reports `hostDownload: true` when the option is active.
+
 ## Host-managed renaming (`hostRename=1`)
 
 Opt-in next to `hostSave=1`. The host owns the document name (for example it
