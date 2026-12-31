@@ -151,6 +151,8 @@ test.describe('host tables (real editor)', () => {
     expect(control!.match(/<w:vMerge/g)).toHaveLength(2);
     expect(control).toMatch(/w:fill="e6f0fa"/i);
     expect(control!.match(/<w:jc w:val="(?:right|end)"/g)).toHaveLength(4);
+    // One paragraph in each cell, merged ones included.
+    expect(control!.match(/<w:p[ >]/g)).toHaveLength(control!.match(/<w:tc>/g)!.length);
     expect(control!.match(/<w:tbl>/g)).toHaveLength(1);
     expect(control!.split('</w:tbl>')[1]).not.toContain('<w:p');
 
@@ -245,8 +247,7 @@ test.describe('host tables (real editor)', () => {
       },
     });
     // At the end of the text a paragraph is added to go on writing.
-    await frame(page).evaluate(() => (window as any).editor.WordControl.m_oLogicDocument.MoveCursorToEndPos());
-    await send(page, 'document:table-insert', { tag: V1, table: { cells: [[{ text: 'three' }]] } });
+    await send(page, 'document:table-insert', { tag: V1, at: 'end', table: { cells: [[{ text: 'three' }]] } });
     await type(page, 'End');
     const saved = await save(page);
     expect(saved.text).toEqual(['a', 'b', 'two', '2', 'one', 'Last', 'three', 'End']);
