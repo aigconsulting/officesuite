@@ -9,6 +9,12 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **A host page can put a part of its spreadsheets in a Word document and keep it
+  up to date.** With `hostSave=1` the host inserts a native table with
+  `document:table-insert` and replaces it with `document:table-update`, merged
+  cells and repeated header included. A table the user edited is never replaced
+  unless the host asks for it. With `?hostTables=1` the Insert tab and the
+  right-click menu offer to insert one.
 - **A host page can put its own data in a Word document and keep them up to
   date.** With `hostSave=1` the host inserts short texts, such as the name of a
   company, with `document:field-insert` and rewrites every copy with

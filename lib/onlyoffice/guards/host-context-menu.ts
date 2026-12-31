@@ -4,6 +4,7 @@ import { requireHostCellApi, normalizeSingleCellReference } from '../../host-cel
 import { getReadonlyMode } from '../readonly';
 import { hostGanttEnabled, requestHostGantt } from './host-gantt-button';
 import { hostFieldsEnabled, requestHostField } from './host-field-button';
+import { hostTablesEnabled, requestHostTable } from './host-table-button';
 import { getDocmentObj } from '@ranuts/shared/store';
 
 type Item = { on: (event:string, handler:()=>void)=>unknown };
@@ -98,6 +99,7 @@ export function installHostContextMenu(win:Window):boolean {
    if(kind==='DOCX'&&menu===(view as {textMenu?:Menu}).textMenu&&!getReadonlyMode()){
     const own=(caption:string,request:()=>void)=>{const item=new Item({caption});item.on('click',request);add(menu,item)};
     if(hostFieldsEnabled())own('Inserisci dato…',requestHostField);
+    if(hostTablesEnabled())own('Inserisci da un foglio…',requestHostTable);
     if(hostGanttEnabled())own('Inserisci Gantt…',requestHostGantt);
    }
    const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format),format);

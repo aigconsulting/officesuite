@@ -1,5 +1,6 @@
 import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
+import { insertTable, listTables, requireHostTables, updateTables } from './host-table';
 import { insertField, listFields, requireHostFields, updateFields } from './host-field';
 import { insertPicture, listPictures, requireHostPictures, updatePictures } from './host-picture';
 import { hasUnsavedEdits, trackSave } from './host-saved-state';
@@ -31,6 +32,9 @@ type EmbedMessageType =
   | 'document:field-list'
   | 'document:field-insert'
   | 'document:field-update'
+  | 'document:table-list'
+  | 'document:table-insert'
+  | 'document:table-update'
   | 'document:set-title';
 
 type EmbedMessage = {
@@ -291,6 +295,20 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         postToParent('document:fields', { fields: listFields(fields), updated, unsaved }, message.id);
         break;
       }
+      case 'document:table-list':
+      case 'document:table-insert':
+      case 'document:table-update': {
+        if (!hostSaveOrigin() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
+          throw new Error('Host table access not enabled');
+        }
+        const tables = requireHostTables((getDocmentObj()?.fileName || '').split('.').pop() || '');
+        const unsaved = hasUnsavedEdits(tables);
+        let updated = 0;
+        if (message.type === 'document:table-insert') insertTable(tables, payload);
+        else if (message.type === 'document:table-update') updated = updateTables(tables, payload);
+        postToParent('document:tables', { tables: listTables(tables), updated, unsaved }, message.id);
+        break;
+      }
       case 'document:set-title': {
         if (!hostRenameEnabled() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
           break;
@@ -358,6 +376,7 @@ export function initEmbedApi(): void {
       changeEvents: Boolean(hostSaveOrigin()),
       pictures: Boolean(hostSaveOrigin()),
       fields: Boolean(hostSaveOrigin()),
+      tables: Boolean(hostSaveOrigin()),
       hostPrint: hostPrintEnabled(),
       hostDownload: hostDownloadEnabled(),
       hostRename: hostRenameEnabled(),

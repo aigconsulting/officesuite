@@ -3,6 +3,7 @@ import { getDocmentObj } from '@ranuts/shared/store';
 import { installHostContextMenu } from './guards/host-context-menu';
 import { hostGanttButtonRequired, installHostGanttButton } from './guards/host-gantt-button';
 import { hostFieldButtonRequired, installHostFieldButton } from './guards/host-field-button';
+import { hostTableButtonRequired, installHostTableButton } from './guards/host-table-button';
 import { installHostPrint } from './guards/host-print';
 import { installOpenFailureGuard } from './open-failure';
 import { injectLocalChromeCss } from './guards/chrome';
@@ -67,6 +68,7 @@ export function prepareEditorIframe(): boolean {
       installHintFallbackGuard(win);
       installAboutSourceNotice(doc);
       const contextMenuInstalled = installHostContextMenu(win);
+      const tableButtonInstalled = installHostTableButton(win);
       const fieldButtonInstalled = installHostFieldButton(win);
       const ganttButtonInstalled = installHostGanttButton(win);
       installHostPrint(win);
@@ -81,7 +83,8 @@ export function prepareEditorIframe(): boolean {
         wasmBinaryHandled &&
         (!excelContextRequired || contextMenuInstalled) &&
         (!hostGanttButtonRequired() || ganttButtonInstalled) &&
-        (!hostFieldButtonRequired() || fieldButtonInstalled)
+        (!hostFieldButtonRequired() || fieldButtonInstalled) &&
+        (!hostTableButtonRequired() || tableButtonInstalled)
       ) {
         fullyApplied = true;
       }
