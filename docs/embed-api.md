@@ -258,8 +258,10 @@ replace them when its data changes. `document:ready` reports `pictures: true`.
 | `document:picture-insert` | `{ tag, images, alt?, at?, after? }` | Inserts at the cursor, at the end (`at: 'end'`) or after the paragraph holding `after` |
 | `document:picture-update` | `{ key, tag, images, alt? }`         | Replaces every picture of `key` whose tag differs from `tag`.                          |
 
-Each one is answered by `document:pictures` `{ tags, updated }`, where `tags`
-are those in the document now, or by `document:error`.
+Each one is answered by `document:pictures` `{ tags, updated, unsaved }`, or by
+`document:error`. `tags` are those in the document now. `unsaved` tells whether,
+before the command, there were edits made after the last `document:save` (or
+after opening); it is `null` when the editor cannot tell.
 
 - `tag` is `<key>:<version>`: `key` is `name:id` (letters, digits and dashes, at
   most 40 for the id), `version` is 8 hexadecimal digits. It is stored in the

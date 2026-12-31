@@ -158,7 +158,7 @@ test.describe('host pictures (real editor)', () => {
     await type(page, ' unsaved');
     const pieces = await images(page, ['#0000ff', 643, 860], ['#00ff00', 643, 200]);
     const updated = await send(page, 'document:picture-update', { key: KEY, tag: V2, images: pieces });
-    expect(updated).toEqual({ tags: [V2, V2], updated: 2 });
+    expect(updated).toEqual({ tags: [V2, V2], updated: 2, unsaved: true });
     // The same version again changes nothing.
     expect((await send(page, 'document:picture-update', { key: KEY, tag: V2, images: pieces })).updated).toBe(0);
     // The cursor stayed where the user was writing.
@@ -177,6 +177,24 @@ test.describe('host pictures (real editor)', () => {
       expect(cx).toBeLessThanOrEqual(6_130_000);
       expect(cy).toBeLessThanOrEqual(9_252_000);
     }
+  });
+
+  test('tells whether there are edits after the last save', async ({ page }) => {
+    await open(page, toBase64(buildDocx('', BODY)));
+    await ready(page);
+    const unsaved = async () => (await send(page, 'document:picture-list')).unsaved;
+    expect(await unsaved()).toBe(false);
+    await type(page, ' more');
+    expect(await unsaved()).toBe(true);
+    await save(page);
+    expect(await unsaved()).toBe(false);
+    const insert = { tag: V1, images: await images(page, ['#ff0000', 643, 300]), at: 'end' };
+    expect((await send(page, 'document:picture-insert', insert)).unsaved).toBe(false);
+    expect(await unsaved()).toBe(true);
+    await save(page);
+    expect(await unsaved()).toBe(false);
+    await type(page, '!');
+    expect(await unsaved()).toBe(true);
   });
 
   test('one undo brings back the picture and its version together', async ({ page }) => {
