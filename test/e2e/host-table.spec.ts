@@ -151,6 +151,8 @@ test.describe('host tables (real editor)', () => {
     expect(control!.match(/<w:vMerge/g)).toHaveLength(2);
     expect(control).toMatch(/w:fill="e6f0fa"/i);
     expect(control!.match(/<w:jc w:val="(?:right|end)"/g)).toHaveLength(4);
+    // One paragraph in each cell, merged ones included.
+    expect(control!.match(/<w:p[ >]/g)).toHaveLength(control!.match(/<w:tc>/g)!.length);
     expect(control!.match(/<w:tbl>/g)).toHaveLength(1);
     expect(control!.split('</w:tbl>')[1]).not.toContain('<w:p');
 
