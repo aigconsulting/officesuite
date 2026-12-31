@@ -1,6 +1,7 @@
-import { getEditorApi } from './agent-plugin/editor-bridge';
 import { isDocumentContentReady, getDocumentOpenError } from './onlyoffice/open-state';
 import { getReadonlyMode } from './onlyoffice/readonly';
+import { editorFrame } from './host-saved-state';
+import type { EditHistory } from './host-saved-state';
 
 /**
  * Pictures of a Word document owned by the host page: the host inserts them once
@@ -85,32 +86,7 @@ type Sdk = {
   ParaDrawing: new (w: number, h: number, g: null, drawing: unknown, doc: unknown, parent: null) => Drawing;
   CRun: new (paragraph: unknown, math: boolean) => { AddToContent: (at: number, item: unknown) => void };
 };
-type EditHistory = { Index: number; Points: Array<{ Items?: unknown[] }> };
 export type PictureContext = { api: PictureApi; sdk: Sdk; history?: EditHistory };
-
-// Where the edit history stood when the host last took the file. The vendor's own "modified" flag cannot tell: an
-// export does not clear it, so it stays set after the first save.
-const savedAt = new WeakMap<object, string>();
-const position = (history: EditHistory): string =>
-  `${history.Index}:${history.Points[history.Index]?.Items?.length ?? 0}`;
-const NO_EDITS = '-1:0';
-
-/** Edits made after the last file given to the host, or null when the editor does not say. */
-export function hasUnsavedEdits({ api, history }: PictureContext): boolean | null {
-  return history ? position(history) !== (savedAt.get(api) ?? NO_EDITS) : null;
-}
-
-/** Call it before the export; the returned function records it once the host has the file. */
-export function trackSave(): () => void {
-  try {
-    const { api, history } = editorParts();
-    if (!api || !history) return () => {};
-    const at = position(history);
-    return () => void savedAt.set(api, at);
-  } catch {
-    return () => {};
-  }
-}
 
 const logic = (ctx: PictureContext): LogicDocument => {
   const doc = ctx.api.WordControl?.m_oLogicDocument;
@@ -304,30 +280,15 @@ export async function updatePictures(ctx: PictureContext, payload: Record<string
   return list.length;
 }
 
-type EditorWindow = {
-  AscCommon?: { CContentControlPr?: unknown; History?: EditHistory };
-  AscWord?: { ParaDrawing?: unknown; CRun?: unknown };
-};
-function editorParts(): { api: PictureApi | null; win: EditorWindow | null; history?: EditHistory } {
-  const api = getEditorApi() as unknown as PictureApi | null;
-  const frame = Array.from(document.querySelectorAll('iframe')).find((f) => {
-    try {
-      return (f.contentWindow as unknown as { editor?: unknown })?.editor === api;
-    } catch {
-      return false;
-    }
-  });
-  const win = (frame?.contentWindow as unknown as EditorWindow) || null;
-  const history = win?.AscCommon?.History;
-  return { api, win, history: Array.isArray(history?.Points) ? history : undefined };
-}
-
 export function requireHostPictures(format: string): PictureContext {
   if (format.toUpperCase() !== 'DOCX') throw new Error('Unsupported editor format');
   if (!isDocumentContentReady() || getDocumentOpenError() || getReadonlyMode()) {
     throw new Error('Editor unavailable or readonly');
   }
-  const { api, win, history } = editorParts();
+  const { api, win, history } = editorFrame<
+    PictureApi,
+    { AscCommon?: { CContentControlPr?: unknown }; AscWord?: { ParaDrawing?: unknown; CRun?: unknown } }
+  >();
   const sdk = {
     CContentControlPr: win?.AscCommon?.CContentControlPr,
     ParaDrawing: win?.AscWord?.ParaDrawing,

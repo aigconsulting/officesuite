@@ -193,8 +193,16 @@ test.describe('host pictures (real editor)', () => {
     expect(await unsaved()).toBe(true);
     await save(page);
     expect(await unsaved()).toBe(false);
+    // The host hears of it as well, both when a save settles the edits and at the next one.
+    const changes = () => page.evaluate(() => heard.filter((x) => x === 'document:changed').length);
+    const before = await changes();
     await type(page, '!');
     expect(await unsaved()).toBe(true);
+    await expect.poll(changes).toBe(before + 1);
+    await save(page);
+    await expect.poll(changes).toBe(before + 2);
+    await type(page, '?');
+    await expect.poll(changes).toBe(before + 3);
   });
 
   test('one undo brings back the picture and its version together', async ({ page }) => {

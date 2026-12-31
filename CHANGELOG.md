@@ -128,6 +128,9 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Fixed
 
+- **A saved Word document no longer counts as unsaved in a host page.** After a
+  save `document:changed` now tells the host that nothing is pending, and the next
+  edit is reported again.
 - **Safari: opening a file from the homepage landed on an empty editor.** The
   homepage hands the file you pick to the editor through this browser's own
   storage, and Safari refuses to store a file that way -- so the editor opened

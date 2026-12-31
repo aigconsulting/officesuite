@@ -25,6 +25,11 @@ the document and losing unsaved text.
 - Changing the runs of the control directly, inside one `StartAction` /
   `FinalizeAction`, leaves the cursor where it was: no need to save and restore it.
 
+- The vendor's "modified" flag stays set after an export, and only its transitions
+  are reported. The host therefore believed for good that a saved document held
+  unsaved edits. `lib/host-saved-state.ts` compares the position in the edit
+  history instead, for Word documents: `asc_onCanUndo` fires on every edit.
+
 **Reverse check** (`test/e2e/host-picture.spec.ts`). Replacing the whole content of
 the control instead of its pictures turns "keeps text typed next to the picture"
 red. Removing the menu item turns "the Word menu asks the host" red.

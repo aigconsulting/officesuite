@@ -261,7 +261,9 @@ replace them when its data changes. `document:ready` reports `pictures: true`.
 Each one is answered by `document:pictures` `{ tags, updated, unsaved }`, or by
 `document:error`. `tags` are those in the document now. `unsaved` tells whether,
 before the command, there were edits made after the last `document:save` (or
-after opening); it is `null` when the editor cannot tell.
+after opening); it is `null` when the editor cannot tell. For Word documents
+`document:changed` follows the same rule: `false` after a save, `true` at the next
+edit.
 
 - `tag` is `<key>:<version>`: `key` is `name:id` (letters, digits and dashes, at
   most 40 for the id), `version` is 8 hexadecimal digits. It is stored in the

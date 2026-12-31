@@ -1,13 +1,7 @@
 import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
-import {
-  hasUnsavedEdits,
-  insertPicture,
-  listPictures,
-  requireHostPictures,
-  trackSave,
-  updatePictures,
-} from './host-picture';
+import { insertPicture, listPictures, requireHostPictures, updatePictures } from './host-picture';
+import { hasUnsavedEdits, trackSave } from './host-saved-state';
 import { hostSaveOrigin } from './host-save';
 import { hostPrintEnabled } from './onlyoffice/guards/host-print';
 import { hostDownloadEnabled } from './host-download';
@@ -213,7 +207,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         const currentExt = (getDocmentObj()?.fileName || '').split('.').pop()?.toUpperCase() || '';
         const LEGACY_TARGET: Record<string, string> = { XLS: 'XLSX', DOC: 'DOCX', PPT: 'PPTX' };
         const defaultExt = LEGACY_TARGET[currentExt] || currentExt || 'XLSX';
-        const saved = trackSave();
+        const saved = hostSaveOrigin() && currentExt === 'DOCX' ? trackSave() : null;
         const file = await requestSaveDocument(payload.targetExt || defaultExt, {
           returnOriginalOnTimeout: Boolean(payload.returnOriginalOnTimeout),
         });
@@ -227,7 +221,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
           },
           message.id,
         );
-        saved();
+        saved?.();
         break;
       }
 
