@@ -9,6 +9,12 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **A host page can put its own data in a Word document and keep them up to
+  date.** With `hostSave=1` the host inserts short texts, such as the name of a
+  company, with `document:field-insert` and rewrites every copy with
+  `document:field-update`, headers and footers included. What the user typed over
+  one of them is never replaced unless the host asks for that exact text. With
+  `?hostFields=1` the Insert tab and the right-click menu offer to insert one.
 - **A Gantt button in the Insert tab of Word** (`?hostGantt=1`), next to "Chart": like
   the right-click item, it lets the host page offer its own Gantt charts.
 - **A host page can put its own charts in a Word document and keep them up to

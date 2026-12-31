@@ -59,6 +59,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
   document.ts           # 文件打开、新建、URL 加载
   embed-api.ts          # iframe 嵌入 API（postMessage 协议）
   host-picture.ts       # 宿主页面在 Word 里插入/更新自己的图片（按内容控件 tag，document:picture-*）
+  host-field.ts         # 宿主页面在 Word 里插入/更新/解除自己的短文本（按内容控件 tag + 原文，document:field-*）
   host-saved-state.ts   # 宿主保存之后 Word 文档是否还有未保存编辑（看编辑历史位置，不看厂商的 modified 位）
   events.ts             # MessageCodec 事件处理（桌面端集成）
   file-types.ts         # OnlyOffice 文件类型常量映射
@@ -70,7 +71,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
                           # serverless-save / long-action / series-settings /
                           # font-loading / comment-selection / canvas-loss /
                           # wasm-binary-release / unload-prompt / hint-fallback /
-                          # about-source / host-gantt-button
+                          # about-source / host-insert-button（host-gantt-button / host-field-button 共用）
     open-state.ts         # 就绪、打开失败、frame 首个错误（三处共用的单一状态源）
     open-failure.ts       # 失败分类、-82 guard、环境类失败重开一次（经 setOpenRunner 注入避免环）
     font-system.ts        # 字体系统就绪判定 + awaitFontSystem（#144）
