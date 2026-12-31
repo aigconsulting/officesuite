@@ -245,3 +245,33 @@ iframe.contentWindow.postMessage({ type: 'document:set-title', payload: { title:
 
 `document:set-title` is accepted only from the direct parent at the `hostSave`
 origin. `document:ready` reports `hostRename: true` when the option is active.
+
+## Host-managed pictures in Word documents
+
+A host that manages the document (`hostSave=1` with an exact `embedOrigin`) can
+place its own drawings, such as a Gantt chart, in the open Word document and
+replace them when its data changes. `document:ready` reports `pictures: true`.
+
+| Command                   | Payload                              | What it does                                                                           |
+| ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------- |
+| `document:picture-list`   | none                                 | Only reads.                                                                            |
+| `document:picture-insert` | `{ tag, images, alt?, at?, after? }` | Inserts at the cursor, at the end (`at: 'end'`) or after the paragraph holding `after` |
+| `document:picture-update` | `{ key, tag, images, alt? }`         | Replaces every picture of `key` whose tag differs from `tag`.                          |
+
+Each one is answered by `document:pictures` `{ tags, updated }`, where `tags`
+are those in the document now, or by `document:error`.
+
+- `tag` is `<key>:<version>`: `key` is `name:id` (letters, digits and dashes, at
+  most 40 for the id), `version` is 8 hexadecimal digits. It is stored in the
+  DOCX as the tag of a content control, so the link survives saving.
+- `images` is a list of `{ src, width, height }`: a PNG data URL and its size in
+  CSS pixels (96 per inch). A drawing taller than a page is sent in pieces.
+- An update keeps the width the user gave to the picture, unsaved text, text
+  typed next to the picture and all the other pictures. It is one undo step. A
+  picture the user deleted is not added again.
+- The text of `after` must be in exactly one paragraph.
+- Read-only documents, other formats and other origins are refused.
+
+With `hostGantt=1` the right-click menu of the text also shows "Inserisci
+Gantt…", which sends `document:gantt-request` to the host. The host shows its own
+list and answers with `document:picture-insert`.

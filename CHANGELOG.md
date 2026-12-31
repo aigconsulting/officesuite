@@ -9,6 +9,12 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **A host page can put its own charts in a Word document and keep them up to
+  date.** With `hostSave=1` the host inserts pictures with
+  `document:picture-insert` and later replaces them with
+  `document:picture-update`: unsaved text, the cursor and every other picture
+  stay as they are, and one undo takes the update back. With `?hostGantt=1` the
+  right-click menu of the text also offers to insert one of the host's Gantt charts.
 - **Renaming works when the editor is embedded in a host page.** With
   `?hostRename=1` (next to `hostSave=1`) File > Rename sends the new name to the
   host page (`document:rename-request`), and the host can update the title shown

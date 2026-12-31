@@ -1,5 +1,6 @@
 import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
+import { insertPicture, listPictures, requireHostPictures, updatePictures } from './host-picture';
 import { hostSaveOrigin } from './host-save';
 import { hostPrintEnabled } from './onlyoffice/guards/host-print';
 import { hostDownloadEnabled } from './host-download';
@@ -22,6 +23,9 @@ type EmbedMessageType =
   | 'document:selection-replace'
   | 'document:cell-read'
   | 'document:cell-replace'
+  | 'document:picture-list'
+  | 'document:picture-insert'
+  | 'document:picture-update'
   | 'document:set-title';
 
 type EmbedMessage = {
@@ -250,6 +254,20 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         }
         break;
       }
+      case 'document:picture-list':
+      case 'document:picture-insert':
+      case 'document:picture-update': {
+        if (!hostSaveOrigin() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
+          throw new Error('Host picture access not enabled');
+        }
+        const pictures = requireHostPictures((getDocmentObj()?.fileName || '').split('.').pop() || '');
+        let updated = 0;
+        if (message.type === 'document:picture-insert') await insertPicture(pictures, payload);
+        else if (message.type === 'document:picture-update') updated = await updatePictures(pictures, payload);
+        // The answer always carries what the document holds now, read from the document itself.
+        postToParent('document:pictures', { tags: listPictures(pictures), updated }, message.id);
+        break;
+      }
       case 'document:set-title': {
         if (!hostRenameEnabled() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
           break;
@@ -315,6 +333,7 @@ export function initEmbedApi(): void {
       selectionEdit: Boolean(hostSaveOrigin()),
       cellEdit: Boolean(hostSaveOrigin()),
       changeEvents: Boolean(hostSaveOrigin()),
+      pictures: Boolean(hostSaveOrigin()),
       hostPrint: hostPrintEnabled(),
       hostDownload: hostDownloadEnabled(),
       hostRename: hostRenameEnabled(),

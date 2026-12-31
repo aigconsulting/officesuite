@@ -1,4 +1,4 @@
-import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type Frame, type Page, type TestInfo } from '@playwright/test';
 
 /**
  * L0 liveness fixture (docs/superpowers/plans/2026-08-15-v9-test-coverage-strategy.md, section 3).
@@ -50,6 +50,9 @@ const CONSOLE_ALLOWLIST: RegExp[] = [
   // appears identically in all three. Chromium's equivalent (net::ERR_ABORTED)
   // is already allowed above.
   /A ServiceWorker intercepted the request/,
+  // Newer Chromium refuses the vendor's `unload` listeners and says so on
+  // every editor page; nothing here depends on them.
+  /Permissions policy violation: unload is not allowed/,
 ];
 
 const FATAL_DIALOG_PATTERN = /error occurred during the work|与文档工作|критическ/i;
@@ -63,8 +66,15 @@ declare global {
 const INIT_SCRIPT = () => {
   // Runs at document start in every frame. Registers an asc_onError
   // listener on each SDK instance exactly once and pushes into the top
-  // window's collector (all editor frames are same-origin).
-  const top = window.top as Window;
+  // window's collector (all editor frames are same-origin). When the page
+  // under test embeds the editor from another origin, that is the topmost
+  // window the editor can reach: reading across the origin throws.
+  let top: Window = window;
+  try {
+    while (top.parent !== top && top.parent.document) top = top.parent;
+  } catch {
+    /* cross-origin parent */
+  }
   const bucket = (top.__l0 ??= { ascErrors: [], frameErrors: [], hooked: new WeakSet() });
   // Playwright's pageerror does not surface unhandled rejections raised
   // inside the editor iframes, and that is exactly how the vendor's open
@@ -169,29 +179,42 @@ export class L0Collector {
     this.expectedAsc.push((e) => e.id === want);
   }
 
-  async frameErrors(): Promise<FrameError[]> {
+  /** The main frame plus every frame of another origin than its parent: each holds a collector of its own. */
+  private roots(): Frame[] {
     if (this.page.isClosed()) return [];
-    try {
-      return await this.page.evaluate(() => (window.__l0?.frameErrors ?? []).slice());
-    } catch {
-      return [];
-    }
+    const origin = (frame: Frame) => (/^https?:/.test(frame.url()) ? new URL(frame.url()).origin : '');
+    return this.page.frames().filter((frame) => {
+      const parent = frame.parentFrame();
+      return !parent || (origin(frame) && origin(parent) && origin(frame) !== origin(parent));
+    });
+  }
+
+  async frameErrors(): Promise<FrameError[]> {
+    const all = this.roots().map((frame) =>
+      frame.evaluate(() => (window.__l0?.frameErrors ?? []).slice()).catch((): FrameError[] => []),
+    );
+    return (await Promise.all(all)).flat();
   }
 
   async ascErrors(): Promise<AscError[]> {
-    if (this.page.isClosed()) return [];
-    try {
-      return await this.page.evaluate(() => (window.__l0?.ascErrors ?? []).slice());
-    } catch {
-      return [];
-    }
+    const all = this.roots().map((frame) =>
+      frame.evaluate(() => (window.__l0?.ascErrors ?? []).slice()).catch((): AscError[] => []),
+    );
+    return (await Promise.all(all)).flat();
   }
 
   /** Text of a visible OnlyOffice fatal dialog in any frame, or null. */
   async fatalDialog(): Promise<string | null> {
-    if (this.page.isClosed()) return null;
+    for (const frame of this.roots()) {
+      const found = await this.fatalDialogIn(frame);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  private async fatalDialogIn(frame: Frame): Promise<string | null> {
     try {
-      return await this.page.evaluate((patternSource) => {
+      return await frame.evaluate((patternSource) => {
         const pattern = new RegExp(patternSource, 'i');
         const visit = (win: Window): string | null => {
           try {

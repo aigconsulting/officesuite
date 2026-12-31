@@ -58,6 +58,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
   converter.ts          # 加载 OnlyOffice API / x2t 转换器
   document.ts           # 文件打开、新建、URL 加载
   embed-api.ts          # iframe 嵌入 API（postMessage 协议）
+  host-picture.ts       # 宿主页面在 Word 里插入/更新自己的图片（按内容控件 tag，document:picture-*）
   events.ts             # MessageCodec 事件处理（桌面端集成）
   file-types.ts         # OnlyOffice 文件类型常量映射
   loading.ts            # 加载状态 UI

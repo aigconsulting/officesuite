@@ -134,6 +134,24 @@ describe('embed-api', () => {
     });
   });
 
+  describe('host pictures', () => {
+    it('are advertised to the save host and refused to any other origin', async () => {
+      window.history.pushState({}, '', '/?embed=1');
+      vi.doMock('../../lib/host-save', () => ({ hostSaveOrigin: () => 'https://host.example' }));
+      const { initEmbedApi } = await import('../../lib/embed-api');
+      initEmbedApi();
+      window.dispatchEvent(new Event('load'));
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'document:ready', payload: expect.objectContaining({ pictures: true }) }),
+        'https://host.example',
+      );
+      await dispatchMessage({ type: 'document:picture-list', id: 'pictures-other-origin' });
+      const answers = postMessageSpy.mock.calls.map((call: unknown[]) => call[0] as { type?: string; id?: string });
+      expect(answers.some((m: { type?: string }) => m?.type === 'document:pictures')).toBe(false);
+      vi.doUnmock('../../lib/host-save');
+    });
+  });
+
   describe('message handling', () => {
     it('ignores messages that lack a document: prefix', async () => {
       window.history.pushState({}, '', '/?embed=1');
