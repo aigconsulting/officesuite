@@ -61,7 +61,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
   host-picture.ts       # 宿主页面在 Word 里插入/更新自己的图片（按内容控件 tag，document:picture-*）
   host-field.ts         # 宿主页面在 Word 里插入/更新/解除自己的短文本（按内容控件 tag + 原文，document:field-*）
   host-table.ts         # 宿主页面在 Word 里插入/替换/解除自己的表格（块级内容控件 tag + 单元格文本，document:table-*）
-  host-saved-state.ts   # 宿主保存之后 Word 文档是否还有未保存编辑（看编辑历史位置，不看厂商的 modified 位）
+  host-saved-state.ts   # 宿主保存之后文档（Word / Excel / PowerPoint）是否还有未保存编辑（看编辑历史位置，不看厂商的 modified 位）
   events.ts             # MessageCodec 事件处理（桌面端集成）
   file-types.ts         # OnlyOffice 文件类型常量映射
   loading.ts            # 加载状态 UI

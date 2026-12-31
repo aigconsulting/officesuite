@@ -142,6 +142,9 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Fixed
 
+- **A saved spreadsheet or presentation no longer counts as unsaved for the host
+  page.** With `hostSave=1`, `document:changed` now says `false` after a save and
+  `true` at the next edit for Excel and PowerPoint files too, as it did for Word.
 - **A presentation shows its own language in the status bar.** With no text
   selected it always said "English – United States", whatever the file said.
 - **A saved Word document no longer counts as unsaved in a host page.** After a
