@@ -33,3 +33,12 @@ the document and losing unsaved text.
 **Reverse check** (`test/e2e/host-picture.spec.ts`). Replacing the whole content of
 the control instead of its pictures turns "keeps text typed next to the picture"
 red. Removing the menu item turns "the Word menu asks the host" red.
+
+## Gantt button in the Insert tab
+
+`guards/host-gantt-button.ts` adds the button next to "Chart". The vendor locks its
+buttons through `toolbar.lockToolbar`, partly with explicit lists of buttons, so ours
+would be missed: after each call it copies the state of the chart button, and it is
+also off while a chart is selected (there the vendor button changes that chart).
+**Reverse check**: without that copy the case "the Insert tab has a Gantt button..."
+turns red: the button keeps the state it had at boot, which is off.

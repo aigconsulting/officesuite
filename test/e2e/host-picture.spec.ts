@@ -297,4 +297,32 @@ test.describe('host pictures (real editor)', () => {
     });
     expect(r.tags).toEqual([V1]);
   });
+
+  test('the Insert tab has a Gantt button that follows the one for charts', async ({ page }) => {
+    await open(page, toBase64(buildDocx('', BODY)));
+    await ready(page);
+    const editor = page.frameLocator('#e').frameLocator('iframe[name="frameEditor"]');
+    await editor.locator('a[data-tab="ins"]').click();
+    const button = editor.locator('#slot-btn-host-gantt button');
+    await expect(button).toBeVisible();
+    await expect(button).toHaveText('Gantt');
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect.poll(() => page.evaluate(() => heard.includes('document:gantt-request'))).toBe(true);
+    const r = await send(page, 'document:picture-insert', {
+      tag: V1,
+      images: await images(page, ['#ff0000', 643, 300]),
+    });
+    expect(r.tags).toEqual([V1]);
+
+    // With a picture selected both are off: a chart would take its place.
+    const chart = editor.locator('#tlbtn-insertchart button').first();
+    const sheet = editor.locator('#editor_sdk');
+    await sheet.click({ position: { x: 600, y: 250 } });
+    await expect(chart).toBeDisabled();
+    await expect(button).toBeDisabled();
+    await sheet.click({ position: { x: 500, y: 600 } });
+    await expect(chart).toBeEnabled();
+    await expect(button).toBeEnabled();
+  });
 });
