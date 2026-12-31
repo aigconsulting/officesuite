@@ -245,8 +245,7 @@ test.describe('host tables (real editor)', () => {
       },
     });
     // At the end of the text a paragraph is added to go on writing.
-    await frame(page).evaluate(() => (window as any).editor.WordControl.m_oLogicDocument.MoveCursorToEndPos());
-    await send(page, 'document:table-insert', { tag: V1, table: { cells: [[{ text: 'three' }]] } });
+    await send(page, 'document:table-insert', { tag: V1, at: 'end', table: { cells: [[{ text: 'three' }]] } });
     await type(page, 'End');
     const saved = await save(page);
     expect(saved.text).toEqual(['a', 'b', 'two', '2', 'one', 'Last', 'three', 'End']);
