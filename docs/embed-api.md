@@ -286,11 +286,11 @@ The same host can also own short texts, such as the name or the VAT number of a
 company, and rewrite them wherever they appear, headers and footers included.
 `document:ready` reports `fields: true`.
 
-| Command                 | Payload                                                     | What it does                                                                                             |
-| ----------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `document:field-list`   | none                                                        | Only reads.                                                                                              |
-| `document:field-insert` | `{ tag, text, title? }`                                     | Inserts at the cursor, or in place of the selected words of one paragraph.                               |
-| `document:field-update` | `{ changes: [{ from: { tag, text }, to: { tag, text } }] }` | Rewrites every field that still has the tag and the text of `from`; `to: null` turns it into plain text. |
+| Command                 | Payload                                                     | What it does                                                                                                              |
+| ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `document:field-list`   | none                                                        | Only reads.                                                                                                               |
+| `document:field-insert` | `{ tag, text, title?, after? }`                             | Inserts at the cursor, in place of the selected words of one paragraph, or after the only place where `after` is written. |
+| `document:field-update` | `{ changes: [{ from: { tag, text }, to: { tag, text } }] }` | Rewrites every field that still has the tag and the text of `from`; `to: null` turns it into plain text.                  |
 
 Each one is answered by `document:fields` `{ fields, updated, unsaved }`, or by
 `document:error`. `fields` are the `{ tag, text }` in the document now; `unsaved`

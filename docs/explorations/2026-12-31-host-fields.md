@@ -18,8 +18,10 @@ hold a placeholder until they are known, and somebody has to correct every copy.
 
 - `CInlineLevelSdt.SetInnerText` keeps the format of the first run and the cursor
   of the user; `GetAllContentControls()` reaches headers and footers.
-- With words selected, `asc_AddContentControl` wraps them: `SetInnerText` then
-  takes their place with their format.
+- With words selected, `AddContentControl` of the document wraps them:
+  `SetInnerText` then takes their place with their format. `asc_AddContentControl`
+  does the same but opens an undo step of its own, also inside `StartAction`, so an
+  insertion would need two undos.
 - After an insertion the cursor is inside the control, and so is what the user
   types next. `MoveCursorOutsideForm(false)` puts it after the control; despite the
   name it works for any inline control.
@@ -29,4 +31,5 @@ hold a placeholder until they are known, and somebody has to correct every copy.
 **Reverse check.** Without the comparison of the text, the unit case "changes only
 the fields still as the host read them" turns red. Without the two
 `MoveCursorOutsideForm` calls, the real-editor case "takes the place of the
-selected words and never nests" turns red: the second field ends up in the first.
+selected words and never nests" turns red: the second field ends up in the first. With
+`asc_AddContentControl` the case "goes after a text written once" turns red.

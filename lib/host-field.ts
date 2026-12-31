@@ -24,19 +24,29 @@ type Control = {
   GetId: () => string;
   GetTag: () => string | undefined;
   SetTag: (tag: string) => void;
+  SetAlias: (alias: string) => void;
   GetInnerText: () => string;
   SetInnerText: (text: string) => void;
   IsPlaceHolder: () => boolean;
   GetAllDrawingObjects: () => unknown[];
   MoveCursorOutsideForm: (before: boolean) => void;
 };
+type Paragraph = {
+  GetText?: () => string;
+  MoveCursorToStartPos: () => void;
+  Document_SetThisElementCurrent: (update: boolean) => void;
+};
 type LogicDocument = {
+  GetAllParagraphs: (options?: unknown) => Paragraph[];
+  MoveCursorRight: (add: boolean, word: boolean) => void;
   GetAllContentControls: () => Control[];
   GetContentControl: () => Control | null;
+  AddContentControl: (level: number) => unknown;
   RemoveContentControlWrapper: (id: string) => void;
   GetSelectedText?: (clear: boolean, options?: unknown) => string | null;
   IsSelectionUse: () => boolean;
   RemoveSelection: () => void;
+  AddToParagraph: (item: unknown) => void;
   StartAction: (description: number) => void;
   FinalizeAction: () => void;
   Recalculate: () => void;
@@ -46,10 +56,8 @@ type LogicDocument = {
 export type FieldApi = {
   canEdit?: () => unknown;
   WordControl?: { m_oLogicDocument?: LogicDocument };
-  asc_AddContentControl: (level: number, pr: unknown) => unknown;
 };
-type ControlPr = new () => { Tag?: string; Alias?: string };
-export type FieldContext = { api: FieldApi; ControlPr: ControlPr; history?: EditHistory };
+export type FieldContext = { api: FieldApi; Space: new () => unknown; history?: EditHistory };
 
 export type HostField = { tag: string; text: string };
 type Change = { from: HostField; to: HostField | null };
@@ -101,13 +109,50 @@ function action<T>(doc: LogicDocument, work: () => T): T {
   }
 }
 
-/** Inserts a field at the cursor, or in place of the selected words of one paragraph. */
+const words = (s: unknown): string =>
+  String(s ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Puts the cursor right after the only place where `text` is written. */
+function placeAfter(doc: LogicDocument, text: string): void {
+  const wanted = words(text);
+  const found = wanted
+    ? doc.GetAllParagraphs({ All: true }).flatMap((paragraph) => {
+        const whole = words(paragraph.GetText?.());
+        return whole
+          .split(wanted)
+          .slice(1)
+          .map(() => ({ paragraph, length: whole.length }));
+      })
+    : [];
+  const [place] = found;
+  if (!place || found.length > 1) throw new Error(place ? 'Text found more than once' : 'Text not found');
+  doc.RemoveSelection();
+  place.paragraph.MoveCursorToStartPos();
+  place.paragraph.Document_SetThisElementCurrent(true);
+  // A step is a letter, a picture or the edge of a control: only the selected text tells where the cursor is.
+  for (let k = 0; k < place.length * 2 + 50; k++) {
+    doc.MoveCursorRight(true, false);
+    if (k + 1 >= wanted.length && words(doc.GetSelectedText?.(false)).endsWith(wanted)) return doc.RemoveSelection();
+  }
+  doc.RemoveSelection();
+  throw new Error('Text not found');
+}
+
+/**
+ * Inserts a field at the cursor, in place of the selected words of one paragraph,
+ * or right after the only place where `after` is written.
+ */
 export function insertField(ctx: FieldContext, payload: Record<string, unknown>): void {
-  const { tag, text, title } = payload;
+  const { tag, text, title, after } = payload;
   if (!validField({ tag, text })) throw new Error('Invalid field');
   requireEditable(ctx);
   const doc = logic(ctx);
+  if (typeof after === 'string') placeAfter(doc, after);
   action(doc, () => {
+    if (typeof after === 'string' && !/[\s(\u2018\u2019'"\u00ab\u201c]$/.test(after))
+      doc.AddToParagraph(new ctx.Space());
     // Several paragraphs are not a place for one datum: it goes where the selection ends.
     if (doc.IsSelectionUse() && /[\r\n]/.test((doc.GetSelectedText?.(false) || '').replace(/[\r\n]+$/, '')))
       doc.RemoveSelection();
@@ -115,12 +160,12 @@ export function insertField(ctx: FieldContext, payload: Record<string, unknown>)
     const around = doc.GetContentControl();
     if (around && TAG.test(around.GetTag() || '')) around.MoveCursorOutsideForm(false);
     const known = new Set(doc.GetAllContentControls().map((c) => c.GetId()));
-    const pr = new ctx.ControlPr();
-    pr.Tag = tag as string;
-    if (typeof title === 'string' && title.trim()) pr.Alias = title.trim().slice(0, 64);
-    ctx.api.asc_AddContentControl(INLINE, pr);
+    // Not asc_AddContentControl: it opens an undo step of its own.
+    doc.AddContentControl(INLINE);
     const control = doc.GetAllContentControls().find((c) => !known.has(c.GetId()));
     if (!control) throw new Error('Place the cursor in the text');
+    control.SetTag(tag as string);
+    if (typeof title === 'string' && title.trim()) control.SetAlias(title.trim().slice(0, 64));
     control.SetInnerText(text as string);
     // The user goes on writing after the datum, not inside it.
     control.MoveCursorOutsideForm(false);
@@ -169,8 +214,8 @@ export function requireHostFields(format: string): FieldContext {
   if (!isDocumentContentReady() || getDocumentOpenError() || getReadonlyMode()) {
     throw new Error('Editor unavailable or readonly');
   }
-  const { api, win, history } = editorFrame<FieldApi, { AscCommon?: { CContentControlPr?: ControlPr } }>();
-  const ControlPr = win?.AscCommon?.CContentControlPr;
-  if (!api || typeof ControlPr !== 'function') throw new Error('Field SDK unavailable');
-  return { api, ControlPr, history };
+  const { api, win, history } = editorFrame<FieldApi, { AscWord?: { CRunSpace?: new () => unknown } }>();
+  const Space = win?.AscWord?.CRunSpace;
+  if (!api || typeof Space !== 'function') throw new Error('Field SDK unavailable');
+  return { api, Space, history };
 }

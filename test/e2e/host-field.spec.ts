@@ -189,6 +189,23 @@ test.describe('host fields (real editor)', () => {
     expect(saved.text.join('|')).toContain('Rossi');
   });
 
+  test('goes after a text written once, also past another field', async ({ page }) => {
+    const body =
+      paragraph(run('The company '), field(`${NAME}:00000001`, 'Rossi'), run(', VAT num'), run('ber and seat', BOLD)) +
+      paragraph(run('seat of others'));
+    await open(page, toBase64(buildDocx('', body + A4)));
+    const vat = { tag: `${VAT}:00000001`, text: '01234567890' };
+    expect(await refused(page, 'document:field-insert', { ...vat, after: 'seat' })).toContain('more than once');
+    expect(await refused(page, 'document:field-insert', { ...vat, after: 'nowhere' })).toContain('Text not found');
+    await send(page, 'document:field-insert', { ...vat, after: 'VAT number' });
+    await frame(page).evaluate(() => (window as any).editor.Undo());
+    expect((await send(page, 'document:field-list')).fields).toHaveLength(1);
+    await send(page, 'document:field-insert', { ...vat, after: 'VAT number' });
+    const saved = await save(page);
+    expect(saved.text).toEqual(['The company Rossi, VAT number 01234567890 and seat', 'seat of others']);
+    expect(saved.controls).toHaveLength(2);
+  });
+
   test('unlinks a field leaving its text, and reads an emptied one as empty', async ({ page }) => {
     const body = paragraph(run('A '), field(`${VAT}:00000001`, 'by hand'), run(' z')) + paragraph(run('B'));
     await open(page, toBase64(buildDocx('', body + A4)));
