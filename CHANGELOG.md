@@ -9,6 +9,12 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **A host page can put its own charts in a Word document and keep them up to
+  date.** With `hostSave=1` the host inserts pictures with
+  `document:picture-insert` and later replaces them with
+  `document:picture-update`: unsaved text, the cursor and every other picture
+  stay as they are, and one undo takes the update back. With `?hostGantt=1` the
+  right-click menu of the text also offers to insert one of the host's Gantt charts.
 - **Renaming works when the editor is embedded in a host page.** With
   `?hostRename=1` (next to `hostSave=1`) File > Rename sends the new name to the
   host page (`document:rename-request`), and the host can update the title shown
@@ -122,6 +128,9 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Fixed
 
+- **A saved Word document no longer counts as unsaved in a host page.** After a
+  save `document:changed` now tells the host that nothing is pending, and the next
+  edit is reported again.
 - **Safari: opening a file from the homepage landed on an empty editor.** The
   homepage hands the file you pick to the editor through this browser's own
   storage, and Safari refuses to store a file that way -- so the editor opened

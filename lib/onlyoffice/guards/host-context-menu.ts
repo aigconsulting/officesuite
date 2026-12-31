@@ -1,6 +1,7 @@
 import { hostSaveOrigin } from '../../host-save';
 import { readSelection, requireHostSelectionApi } from '../../host-selection';
 import { requireHostCellApi, normalizeSingleCellReference } from '../../host-cell';
+import { getReadonlyMode } from '../readonly';
 import { getDocmentObj } from '@ranuts/shared/store';
 
 type Item = { on: (event:string, handler:()=>void)=>unknown };
@@ -61,6 +62,8 @@ function captureExcel(frame:Frame):string {
  if(typeof sheet!=='string'||!sheet||typeof value!=='string'||!value.trim()||value.length>2000)throw Error('Unsupported cell content');
  return JSON.stringify({sheet,index,id,address,value});
 }
+/** `hostGantt=1` next to `hostSave=1`: the Word menu offers to insert one of the host's Gantt charts. */
+export const hostGanttEnabled=():boolean=>Boolean(hostSaveOrigin())&&new URLSearchParams(window.location.search).get('hostGantt')==='1';
 const patched=new WeakSet<Controller>();
 // Native Word menu seam observed in public/web-apps/apps/documenteditor/main/app.js
 // at 3cee3589: DE.getController("DocumentHolder"), showPopupMenu, Common.UI.MenuItem,
@@ -76,10 +79,11 @@ export function installHostContextMenu(win:Window):boolean {
  if(!ctrl||typeof ctrl.showPopupMenu!=='function'||(!frame.SSE&&typeof ctrl.getView!=='function')||!Item)return false;
  if(patched.has(ctrl))return true;
  const original=ctrl.showPopupMenu;
- let previous:{menu:Menu;item:Item}|undefined;
+ let previous:{menu:Menu;items:Item[]}|undefined;
+ const add=(menu:Menu,item:Item)=>{menu.addItem(item);if(previous)previous.items.push(item);else previous={menu,items:[item]};menu.alignPosition()};
  ctrl.showPopupMenu=function(this:Controller,...args:unknown[]){
   // Remove only our own item; never interfere with vendor entries.
-  if(previous){try{if(previous.menu.items.includes(previous.item))previous.menu.removeItem(previous.item)}catch{/* preserve vendor menu */}previous=undefined}
+  if(previous){for(const item of previous.items)try{if(previous.menu.items.includes(item))previous.menu.removeItem(item)}catch{/* preserve vendor menu */}previous=undefined}
   const result=original.apply(this,args);
   try{
    const origin=hostSaveOrigin();
@@ -91,6 +95,12 @@ export function installHostContextMenu(win:Window):boolean {
    const view=kind==='XLSX'?{}:this.getView(),menu=kind==='XLSX'?this.currentMenu:(view as ReturnType<Controller['getView']>).currentMenu;
    if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu)){console.info('[OfficeSuite Excel AI] excluded native menu');return result;}
    if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function'){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] menu contract unavailable');return result;}
+   // The host shows its own list of charts and answers with document:picture-insert at this cursor.
+   if(kind==='DOCX'&&hostGanttEnabled()&&menu===(view as {textMenu?:Menu}).textMenu&&!getReadonlyMode()){
+    const gantt=new Item({caption:'Inserisci Gantt…'});
+    gantt.on('click',()=>{if(hostSaveOrigin()===origin)window.parent.postMessage({type:'document:gantt-request'},origin)});
+    add(menu,gantt);
+   }
    const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format),format);
    let captured:string;
    try{captured=capture()}catch(error){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] capture unavailable', error instanceof Error&&['Unsupported selection','Unsupported cell','Select one cell','Invalid sheet','Unsupported cell content'].includes(error.message)?error.message:'SDK unavailable');return result;}
@@ -107,7 +117,7 @@ export function installHostContextMenu(win:Window):boolean {
      window.parent.postMessage({type:'document:selection-attach',payload:{text}},origin);
     }catch{/* stale selection or unavailable editor */}
    });
-   menu.addItem(item);previous={menu,item};menu.alignPosition();
+   add(menu,item);
   }catch{if(frame.SSE)console.info('[OfficeSuite Excel AI] native menu integration unavailable');}
   return result;
  };

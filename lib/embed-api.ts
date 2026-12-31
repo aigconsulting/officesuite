@@ -1,5 +1,7 @@
 import { readCell, replaceCell, requireLiveCellApi } from './host-cell';
 import { readSelection, replaceSelection, requireHostSelectionApi } from './host-selection';
+import { insertPicture, listPictures, requireHostPictures, updatePictures } from './host-picture';
+import { hasUnsavedEdits, trackSave } from './host-saved-state';
 import { hostSaveOrigin } from './host-save';
 import { hostPrintEnabled } from './onlyoffice/guards/host-print';
 import { hostDownloadEnabled } from './host-download';
@@ -22,6 +24,9 @@ type EmbedMessageType =
   | 'document:selection-replace'
   | 'document:cell-read'
   | 'document:cell-replace'
+  | 'document:picture-list'
+  | 'document:picture-insert'
+  | 'document:picture-update'
   | 'document:set-title';
 
 type EmbedMessage = {
@@ -202,6 +207,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
         const currentExt = (getDocmentObj()?.fileName || '').split('.').pop()?.toUpperCase() || '';
         const LEGACY_TARGET: Record<string, string> = { XLS: 'XLSX', DOC: 'DOCX', PPT: 'PPTX' };
         const defaultExt = LEGACY_TARGET[currentExt] || currentExt || 'XLSX';
+        const saved = hostSaveOrigin() && currentExt === 'DOCX' ? trackSave() : null;
         const file = await requestSaveDocument(payload.targetExt || defaultExt, {
           returnOriginalOnTimeout: Boolean(payload.returnOriginalOnTimeout),
         });
@@ -215,6 +221,7 @@ async function handleMessage(event: MessageEvent): Promise<void> {
           },
           message.id,
         );
+        saved?.();
         break;
       }
 
@@ -248,6 +255,22 @@ async function handleMessage(event: MessageEvent): Promise<void> {
           replaceCell(api, payload.expected, payload.value);
           postToParent('document:cell-dispatched', {}, message.id);
         }
+        break;
+      }
+      case 'document:picture-list':
+      case 'document:picture-insert':
+      case 'document:picture-update': {
+        if (!hostSaveOrigin() || event.source !== window.parent || event.origin !== hostSaveOrigin()) {
+          throw new Error('Host picture access not enabled');
+        }
+        const pictures = requireHostPictures((getDocmentObj()?.fileName || '').split('.').pop() || '');
+        // Before the command: the host saves by itself only a document with nothing else to save.
+        const unsaved = hasUnsavedEdits(pictures);
+        let updated = 0;
+        if (message.type === 'document:picture-insert') await insertPicture(pictures, payload);
+        else if (message.type === 'document:picture-update') updated = await updatePictures(pictures, payload);
+        // The answer always carries what the document holds now, read from the document itself.
+        postToParent('document:pictures', { tags: listPictures(pictures), updated, unsaved }, message.id);
         break;
       }
       case 'document:set-title': {
@@ -315,6 +338,7 @@ export function initEmbedApi(): void {
       selectionEdit: Boolean(hostSaveOrigin()),
       cellEdit: Boolean(hostSaveOrigin()),
       changeEvents: Boolean(hostSaveOrigin()),
+      pictures: Boolean(hostSaveOrigin()),
       hostPrint: hostPrintEnabled(),
       hostDownload: hostDownloadEnabled(),
       hostRename: hostRenameEnabled(),
