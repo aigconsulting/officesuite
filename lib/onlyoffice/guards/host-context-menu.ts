@@ -3,6 +3,7 @@ import { readSelection, requireHostSelectionApi } from '../../host-selection';
 import { requireHostCellApi, normalizeSingleCellReference } from '../../host-cell';
 import { getReadonlyMode } from '../readonly';
 import { hostGanttEnabled, requestHostGantt } from './host-gantt-button';
+import { hostFieldsEnabled, requestHostField } from './host-field-button';
 import { getDocmentObj } from '@ranuts/shared/store';
 
 type Item = { on: (event:string, handler:()=>void)=>unknown };
@@ -94,10 +95,10 @@ export function installHostContextMenu(win:Window):boolean {
    const view=kind==='XLSX'?{}:this.getView(),menu=kind==='XLSX'?this.currentMenu:(view as ReturnType<Controller['getView']>).currentMenu;
    if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu)){console.info('[OfficeSuite Excel AI] excluded native menu');return result;}
    if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function'){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] menu contract unavailable');return result;}
-   if(kind==='DOCX'&&hostGanttEnabled()&&menu===(view as {textMenu?:Menu}).textMenu&&!getReadonlyMode()){
-    const gantt=new Item({caption:'Inserisci Gantt…'});
-    gantt.on('click',requestHostGantt);
-    add(menu,gantt);
+   if(kind==='DOCX'&&menu===(view as {textMenu?:Menu}).textMenu&&!getReadonlyMode()){
+    const own=(caption:string,request:()=>void)=>{const item=new Item({caption});item.on('click',request);add(menu,item)};
+    if(hostFieldsEnabled())own('Inserisci dato…',requestHostField);
+    if(hostGanttEnabled())own('Inserisci Gantt…',requestHostGantt);
    }
    const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format),format);
    let captured:string;

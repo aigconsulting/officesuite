@@ -279,3 +279,31 @@ edit.
 With `hostGantt=1` the Insert tab shows a "Gantt" button next to "Chart", and the
 right-click menu of the text shows "Inserisci Gantt…"; both send `document:gantt-request` to the host. The host shows its own
 list and answers with `document:picture-insert`.
+
+## Host-managed texts in Word documents
+
+The same host can also own short texts, such as the name or the VAT number of a
+company, and rewrite them wherever they appear, headers and footers included.
+`document:ready` reports `fields: true`.
+
+| Command                 | Payload                                                     | What it does                                                                                                              |
+| ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `document:field-list`   | none                                                        | Only reads.                                                                                                               |
+| `document:field-insert` | `{ tag, text, title?, after? }`                             | Inserts at the cursor, in place of the selected words of one paragraph, or after the only place where `after` is written. |
+| `document:field-update` | `{ changes: [{ from: { tag, text }, to: { tag, text } }] }` | Rewrites every field that still has the tag and the text of `from`; `to: null` turns it into plain text.                  |
+
+Each one is answered by `document:fields` `{ fields, updated, unsaved }`, or by
+`document:error`. `fields` are the `{ tag, text }` in the document now; `unsaved`
+is the same as for pictures.
+
+- `tag` follows the rule of the pictures. `text` is one line, at most 1000
+  characters. `title` is the name Word shows on the control.
+- The user can type inside a field. Since `from` names the text the host has
+  read, a field edited by hand is changed only when the host says so. An emptied
+  field is read as an empty text.
+- A field keeps the bold, the colour and the font it has. All the changes of a
+  command are one undo step, and the cursor stays where it is.
+
+With `hostFields=1` the Insert tab shows a "Dato" button and the right-click menu
+of the text shows "Inserisci dato…"; both send `document:field-request` to the
+host, which shows its own list and answers with `document:field-insert`.
