@@ -2,6 +2,7 @@ import { hostSaveOrigin } from '../../host-save';
 import { readSelection, requireHostSelectionApi } from '../../host-selection';
 import { requireHostCellApi, normalizeSingleCellReference } from '../../host-cell';
 import { getReadonlyMode } from '../readonly';
+import { hostGanttEnabled, requestHostGantt } from './host-gantt-button';
 import { getDocmentObj } from '@ranuts/shared/store';
 
 type Item = { on: (event:string, handler:()=>void)=>unknown };
@@ -62,8 +63,6 @@ function captureExcel(frame:Frame):string {
  if(typeof sheet!=='string'||!sheet||typeof value!=='string'||!value.trim()||value.length>2000)throw Error('Unsupported cell content');
  return JSON.stringify({sheet,index,id,address,value});
 }
-/** `hostGantt=1` next to `hostSave=1`: the Word menu offers to insert one of the host's Gantt charts. */
-export const hostGanttEnabled=():boolean=>Boolean(hostSaveOrigin())&&new URLSearchParams(window.location.search).get('hostGantt')==='1';
 const patched=new WeakSet<Controller>();
 // Native Word menu seam observed in public/web-apps/apps/documenteditor/main/app.js
 // at 3cee3589: DE.getController("DocumentHolder"), showPopupMenu, Common.UI.MenuItem,
@@ -95,10 +94,9 @@ export function installHostContextMenu(win:Window):boolean {
    const view=kind==='XLSX'?{}:this.getView(),menu=kind==='XLSX'?this.currentMenu:(view as ReturnType<Controller['getView']>).currentMenu;
    if(kind==='XLSX'&&(!this.documentHolder||menu===this.documentHolder.copyPasteMenu||menu===this.documentHolder.fillMenu)){console.info('[OfficeSuite Excel AI] excluded native menu');return result;}
    if(!menu||(kind!=='XLSX'&&[this.getView().hdrMenu,this.getView().slideMenu,this.getView().viewModeMenuSlide,this.getView().animEffectMenu,this.getView().slideMasterMenu].includes(menu))||menu!==args[0]||!Array.isArray(menu.items)||typeof menu.addItem!=='function'||typeof menu.removeItem!=='function'||typeof menu.alignPosition!=='function'){if(kind==='XLSX')console.info('[OfficeSuite Excel AI] menu contract unavailable');return result;}
-   // The host shows its own list of charts and answers with document:picture-insert at this cursor.
    if(kind==='DOCX'&&hostGanttEnabled()&&menu===(view as {textMenu?:Menu}).textMenu&&!getReadonlyMode()){
     const gantt=new Item({caption:'Inserisci Gantt…'});
-    gantt.on('click',()=>{if(hostSaveOrigin()===origin)window.parent.postMessage({type:'document:gantt-request'},origin)});
+    gantt.on('click',requestHostGantt);
     add(menu,gantt);
    }
    const capture=()=>kind==='XLSX'?captureExcel(frame):readSelection(requireHostSelectionApi(format),format);

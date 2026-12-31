@@ -276,6 +276,6 @@ edit.
 - The text of `after` must be in exactly one paragraph.
 - Read-only documents, other formats and other origins are refused.
 
-With `hostGantt=1` the right-click menu of the text also shows "Inserisci
-Gantt…", which sends `document:gantt-request` to the host. The host shows its own
+With `hostGantt=1` the Insert tab shows a "Gantt" button next to "Chart", and the
+right-click menu of the text shows "Inserisci Gantt…"; both send `document:gantt-request` to the host. The host shows its own
 list and answers with `document:picture-insert`.

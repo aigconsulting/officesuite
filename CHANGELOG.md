@@ -9,6 +9,8 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Added
 
+- **A Gantt button in the Insert tab of Word** (`?hostGantt=1`), next to "Chart": like
+  the right-click item, it lets the host page offer its own Gantt charts.
 - **A host page can put its own charts in a Word document and keep them up to
   date.** With `hostSave=1` the host inserts pictures with
   `document:picture-insert` and later replaces them with
