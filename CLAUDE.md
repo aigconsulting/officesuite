@@ -72,6 +72,7 @@ lib/                  # 应用层（纯 TypeScript，只在本站点用）
                           # serverless-save / long-action / series-settings /
                           # font-loading / comment-selection / canvas-loss /
                           # wasm-binary-release / unload-prompt / hint-fallback /
+                          # slide-language（演示文稿默认语言取第一级文本样式）/
                           # about-source / host-insert-button（host-gantt-button / host-field-button / host-table-button 共用）
     open-state.ts         # 就绪、打开失败、frame 首个错误（三处共用的单一状态源）
     open-failure.ts       # 失败分类、-82 guard、环境类失败重开一次（经 setOpenRunner 注入避免环）

@@ -99,7 +99,7 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 /** A one-slide .pptx with a single title text box (minimal master/layout chain). */
-export function buildPptx(title: string): Uint8Array {
+export function buildPptx(title: string, { lang }: { lang?: string } = {}): Uint8Array {
   const NS =
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
@@ -156,6 +156,10 @@ export function buildPptx(title: string): Uint8Array {
     '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
     '<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst>' +
     '<p:sldSz cx="9144000" cy="6858000" type="screen4x3"/><p:notesSz cx="6858000" cy="9144000"/>' +
+    '' +
+    (lang
+      ? `<p:defaultTextStyle><a:lvl1pPr><a:defRPr lang="${lang}" sz="1800"/></a:lvl1pPr></p:defaultTextStyle>`
+      : '') +
     '</p:presentation>';
   const rels = (items: Array<[string, string, string]>) =>
     XML_HEAD +

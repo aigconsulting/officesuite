@@ -142,6 +142,8 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Fixed
 
+- **A presentation shows its own language in the status bar.** With no text
+  selected it always said "English – United States", whatever the file said.
 - **A saved Word document no longer counts as unsaved in a host page.** After a
   save `document:changed` now tells the host that nothing is pending, and the next
   edit is reported again.
