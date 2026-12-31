@@ -284,9 +284,10 @@ function moveTo(doc: LogicDocument, element: Element | undefined): void {
   paragraph.Document_SetThisElementCurrent(false);
 }
 
-/** The block of the text where the table goes after: the only one with `after`, or the one of the cursor. */
-function placeOf(doc: LogicDocument, after: unknown): number {
+/** The block of the text the table goes after: the only one with `after`, the last one, or that of the cursor. */
+function placeOf(doc: LogicDocument, after: unknown, at: unknown): number {
   if (typeof after !== 'string') {
+    if (at === 'end') return doc.Content.length - 1;
     if (doc.GetDocPosType() !== MAIN_TEXT) throw new Error('Place the cursor in the text');
     return Math.min(doc.CurPos.ContentPos, doc.Content.length - 1);
   }
@@ -306,16 +307,16 @@ function placeOf(doc: LogicDocument, after: unknown): number {
 }
 
 /**
- * Inserts a table after the paragraph of the cursor, or after the one with the
- * text `after`. A table never goes inside another one nor inside a control: it
+ * Inserts a table after the paragraph of the cursor, at the end (`at: 'end'`) or
+ * after the paragraph with the text `after`. A table never goes inside another one nor inside a control: it
  * goes right after them.
  */
 export function insertTable(ctx: TableContext, payload: Record<string, unknown>): void {
-  const { tag, table, title, after } = payload;
+  const { tag, table, title, after, at } = payload;
   if (!isTag(tag) || !validTable(table)) throw new Error('Invalid table');
   requireEditable(ctx);
   const doc = logic(ctx);
-  const place = placeOf(doc, after);
+  const place = placeOf(doc, after, at);
   action(doc, () => {
     const { Sdt: control } = ctx.builder.CreateBlockLvlSdt();
     control.SetTag(tag);

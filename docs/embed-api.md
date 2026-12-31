@@ -314,11 +314,11 @@ The same host can own tables too, such as a part of a spreadsheet. They are nati
 Word tables, not pictures nor embedded workbooks. `document:ready` reports
 `tables: true`.
 
-| Command                 | Payload                                                      | What it does                                                                                          |
-| ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `document:table-list`   | none                                                         | Only reads.                                                                                           |
-| `document:table-insert` | `{ tag, table, title?, after? }`                             | Inserts after the paragraph of the cursor, or after the only one where `after` is written.            |
-| `document:table-update` | `{ changes: [{ from: { tag, rows }, to: { tag, table } }] }` | Replaces every table that still has the tag and the texts of `from`; `to: null` leaves a plain table. |
+| Command                 | Payload                                                      | What it does                                                                                                              |
+| ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `document:table-list`   | none                                                         | Only reads.                                                                                                               |
+| `document:table-insert` | `{ tag, table, title?, at?, after? }`                        | Inserts after the paragraph of the cursor, at the end (`at: 'end'`) or after the only paragraph where `after` is written. |
+| `document:table-update` | `{ changes: [{ from: { tag, rows }, to: { tag, table } }] }` | Replaces every table that still has the tag and the texts of `from`; `to: null` leaves a plain table.                     |
 
 Each one is answered by `document:tables` `{ tables, updated, unsaved }`, or by
 `document:error`. `tables` are the `{ tag, rows }` in the document now; `unsaved` is
