@@ -307,3 +307,39 @@ is the same as for pictures.
 With `hostFields=1` the Insert tab shows a "Dato" button and the right-click menu
 of the text shows "Inserisci dato…"; both send `document:field-request` to the
 host, which shows its own list and answers with `document:field-insert`.
+
+## Host-managed tables in Word documents
+
+The same host can own tables too, such as a part of a spreadsheet. They are native
+Word tables, not pictures nor embedded workbooks. `document:ready` reports
+`tables: true`.
+
+| Command                 | Payload                                                      | What it does                                                                                          |
+| ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `document:table-list`   | none                                                         | Only reads.                                                                                           |
+| `document:table-insert` | `{ tag, table, title?, after? }`                             | Inserts after the paragraph of the cursor, or after the only one where `after` is written.            |
+| `document:table-update` | `{ changes: [{ from: { tag, rows }, to: { tag, table } }] }` | Replaces every table that still has the tag and the texts of `from`; `to: null` leaves a plain table. |
+
+Each one is answered by `document:tables` `{ tables, updated, unsaved }`, or by
+`document:error`. `tables` are the `{ tag, rows }` in the document now; `unsaved` is
+the same as for pictures.
+
+- `tag` is `<name>:<id>:<link>:<version>`: `link` and `version` are 8 hexadecimal
+  digits, the whole tag at most 64 characters.
+- `table` is `{ cells, merges?, headerRows?, widths?, size?, fill?, border? }`.
+  `cells` is a full grid, at most 100 rows by 10 columns, of
+  `{ text, right?, bold? }`; `merges` lists `{ row, column, rows, columns }`, whose
+  covered cells are in the grid, empty. `headerRows` are repeated on each page, in
+  bold on `fill`. `widths` are percentages, `size` is in half-points, colours are
+  six hexadecimal digits. The font is the one of the document.
+- `rows` are the texts of the cells with single spaces. A cell merged across columns
+  is one text; merged across rows it is one text, then empty ones.
+- The user can type inside a table: one edited by hand is changed only when the host
+  names its texts of now. A control whose table was deleted has no `rows` and is
+  never filled again.
+- A table goes after the table or the control of the cursor, never inside. All the
+  changes of a command are one undo step.
+
+With `hostTables=1` the Insert tab shows a "Foglio" button and the right-click menu
+of the text shows "Inserisci da un foglio…"; both send `document:table-request` to
+the host, which answers with `document:table-insert`.
