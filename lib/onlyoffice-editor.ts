@@ -3,6 +3,7 @@ import { hostRenameEnabled, requestRename } from './host-rename';
 import { getOnlyOfficeLang, t } from '@ranuts/shared/i18n';
 import { DOCUMENT_TYPE_MAP } from '@ranuts/shared/document-utils';
 import { prepareEditorIframe } from './onlyoffice/iframe-guards';
+import { refreshSlideLanguage } from './onlyoffice/guards/slide-language';
 import {
   describeOpenFailure,
   getDocumentOpenError,
@@ -278,6 +279,7 @@ function createPersonalEditorInstance(config: {
         releaseOpenAttemptBytes();
         // Re-apply in case the header rendered after onAppReady.
         prepareEditorIframe();
+        refreshSlideLanguage();
         // This is a freshly mounted editor whose panels are whatever the
         // mount-time customization made them.
         resetCompactLayoutState();
