@@ -68,10 +68,15 @@ type BuilderParagraph = {
   SetJc: (side: string) => void;
   SetSpacingBefore: (twips: number) => void;
   SetSpacingAfter: (twips: number) => void;
+  SetFontSize: (halfPoints: number) => void;
   Paragraph: unknown;
 };
 type BuilderCell = {
-  GetContent: () => { GetElement: (position: number) => BuilderParagraph };
+  GetContent: () => {
+    GetElement: (position: number) => BuilderParagraph;
+    GetElementsCount: () => number;
+    RemoveElement: (position: number) => void;
+  };
   SetWidth: (type: string, value: number) => void;
   SetShd: (type: string, r: number, g: number, b: number, auto: boolean) => void;
 };
@@ -83,7 +88,7 @@ type BuilderRow = {
 type BuilderTable = {
   Table: unknown;
   GetRow: (row: number) => BuilderRow;
-  MergeCells: (cells: BuilderCell[]) => unknown;
+  MergeCells: (cells: BuilderCell[]) => BuilderCell | null;
   SetWidth: (type: string, value: number) => void;
 } & Record<`SetTableCellMargin${'Top' | 'Bottom' | 'Left' | 'Right'}`, (twips: number) => void> &
   Record<
@@ -260,6 +265,8 @@ function build({ builder }: TableContext, content: TableContent): unknown {
       paragraph.SetSpacingBefore(0);
       paragraph.SetSpacingAfter(0);
       if (right) paragraph.SetJc('right');
+      // Without it an empty cell would be as tall as the text of the document.
+      if (size) paragraph.SetFontSize(size);
       if (!text) return;
       const run = paragraph.AddText(text);
       if (bold || r < headerRows) run.SetBold(true);
@@ -271,7 +278,10 @@ function build({ builder }: TableContext, content: TableContent): unknown {
     const covered: BuilderCell[] = [];
     for (let r = m.row; r < m.row + m.rows; r++)
       for (let c = m.column; c < m.column + m.columns; c++) covered.push(table.GetRow(r).GetCell(c));
-    if (covered.length > 1) table.MergeCells(covered);
+    if (covered.length < 2) continue;
+    // The merged cell gets the empty paragraphs of the others.
+    const content = table.MergeCells(covered)?.GetContent();
+    for (let k = (content?.GetElementsCount() ?? 0) - 1; k > 0; k--) content!.RemoveElement(k);
   }
   return table.Table;
 }
