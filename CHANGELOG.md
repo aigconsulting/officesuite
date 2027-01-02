@@ -71,6 +71,10 @@ notes. Entries describe what users experience, not internal refactors.
 
 ### Changed
 
+- **Inside a host page the editor's menu is white**, joined to the page around it:
+  tabs and command bar are one surface closed by a thin line, for Word, Excel and
+  PowerPoint. The ground around the page stays light grey. The editor opened on
+  its own keeps its theme.
 - **The language menu is now a plain list of links.** Every language is named in
   its own words -- English is no longer the one abbreviated "EN" among six full
   names -- with a check on the one you are reading. Each entry is a real link, so
